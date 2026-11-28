@@ -86,6 +86,7 @@ window.NetworkExplorerPickers = {
       const openType = devicePickers.querySelector('[aria-expanded="true"]')
         ?.dataset.type;
       devicePickers.replaceChildren();
+      let previousCategory = null;
       for (const type of [
         "host",
         "switch",
@@ -122,9 +123,11 @@ window.NetworkExplorerPickers = {
           group = document.createElement("div"),
           button = document.createElement("button"),
           list = document.createElement("div");
-        group.className =
-          "canvas-device-picker" +
-          (["dhcp", "note"].includes(type) ? " picker-divider" : "");
+        if (window.NetworkExplorerSettings?.onlyUsedResources && !items.length) continue;
+        const category = isNote ? "notes" : isDevice ? "devices" : "applications";
+        group.className = "canvas-device-picker" +
+          (previousCategory && previousCategory !== category ? " picker-divider" : "");
+        previousCategory = category;
         button.type = "button";
         button.dataset.type = type;
         button.className = "device-picker-toggle";
@@ -265,6 +268,7 @@ window.NetworkExplorerPickers = {
         }
     });
 
+    document.addEventListener("network-settings-change", refreshDevicePickers);
     return { refresh: refreshDevicePickers };
   },
 };

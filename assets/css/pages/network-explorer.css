@@ -10432,3 +10432,49 @@ body[data-platform="paloalto"] #inspector .vlan-row { grid-template-columns:minm
 #compact-palette button:focus-visible {
   outline-offset: -1px;
 }
+/* Settings follows the editor-style search, category, and preference layout. */
+.header-manual-link, .header-settings-entry { height: 30px; min-height: 30px; box-sizing: border-box; }
+.header-settings-entry { align-self: flex-start; justify-content: center; width: 30px; padding: 5px; border-color: transparent; background: transparent; }
+.header-settings-entry svg { width: 18px; height: 18px; }
+#network-settings { width: min(780px, calc(100vw - 32px)); max-width: none; height: min(460px, calc(100dvh - 40px)); max-height: none; padding: 0; border: 1px solid #cbd6df; border-radius: 9px; color: #303b45; background: #fff; box-shadow: 0 20px 70px #142c4055; }
+#network-settings::backdrop { background: #172a3c55; }
+#network-settings[open] { display: flex; flex-direction: column; }
+#network-settings .settings-titlebar { display: flex; align-items: center; justify-content: space-between; padding: 6px 16px; border-bottom: 1px solid #e2e7ec; }
+#network-settings h2 { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; background: transparent; box-shadow: none; font-size: 14px; font-weight: 600; }
+#network-settings h2 svg { width: 18px; height: 18px; }
+#network-settings .settings-close { background: transparent; border: 0; padding: 2px 8px; color: #526273; font-size: 24px; }
+#network-settings .settings-search { padding: 12px 16px 0; }
+#network-settings input[type="search"] { box-sizing: border-box; width: 100%; padding: 6px 9px; border: 1px solid #97a9bf; border-radius: 3px; font: inherit; background: white; color: inherit; }
+#network-settings .settings-search p { margin: 6px 0 10px; font-size: 12px; color: #627283; }
+#network-settings .settings-layout { display: grid; grid-template-columns: 140px minmax(0, 1fr); flex: 1; min-height: 0; padding: 0 16px 16px; }
+#network-settings nav { border-right: 1px solid #e5e9ef; padding: 7px 18px 0 0; }
+#network-settings nav button { width: 100%; text-align: left; border: 0; border-left: 3px solid #496cc5; border-radius: 0; padding: 9px 12px; background: #edf1fa; color: #354f7a; }
+#network-settings .settings-content { display: block; margin: 0; min-width: 0; overflow: auto; padding: 4px 0 12px 20px; }
+#network-settings h3 { font-size: 20px; margin: 0 0 12px; }
+#network-settings h4 { margin: 0 0 6px; font-size: 15px; font-weight: 600; }
+#network-settings .settings-row { margin: 0; padding: 10px 12px; border: 0; background: #f7f8fa; border-radius: 4px; }
+#network-settings .settings-row label { display: flex; align-items: flex-start; gap: 12px; line-height: 1.6; font-size: 14px; }
+#network-settings input[type="checkbox"] { flex: 0 0 auto; width: 18px; height: 18px; margin: 3px 0 0; accent-color: #496cc5; }
+#network-settings :focus-visible { outline: 2px solid #496cc5; outline-offset: 2px; }
+#network-settings [hidden] { display: none; }
+#network-settings .settings-save-status { font-size: 12px; color: #8b571b; }
+@media (max-width: 600px) {
+  #network-settings .settings-layout { grid-template-columns: minmax(0, 1fr); padding: 0 16px 16px; }
+  #network-settings nav { border-right: 0; padding: 0 0 14px; }
+  #network-settings .settings-content { padding: 6px 0; }
+  #network-settings .settings-search { padding: 16px 16px 0; }
+}
+#network-settings nav button:not([aria-current]) { background: transparent; border-left-color: transparent; color: #526273; }
+#network-settings .settings-row + .settings-row { margin-top: 8px; }
+#network-settings .settings-row p { margin: 0 0 8px; line-height: 1.45; font-size: 13px; }
+#network-settings .settings-row select { width: min(100%, 220px); min-height: 30px; padding: 4px 8px; background: white; color: inherit; border: 1px solid #97a9bf; border-radius: 3px; font: inherit; }
+/* Custom preference menus share the canvas pickers' restrained blue-green palette. */
+#network-settings .settings-select-toggle { display:flex; align-items:center; justify-content:space-between; gap:16px; width:min(100%,220px); min-height:32px; padding:6px 10px; border:1px solid #bbcdd8; border-radius:6px; background:#fff; color:#354f60; font-size:13px; font-weight:500; text-align:left; }
+#network-settings .settings-select-toggle:hover, #network-settings .settings-select-toggle[aria-expanded="true"] { background:#f0f7f7; border-color:#719c99; }
+#network-settings .settings-select-toggle svg, #network-settings .settings-select-menu svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; flex:none; }
+#network-settings .settings-select-menu { position:fixed; inset:auto; margin:0; padding:4px; box-sizing:border-box; max-height:min(240px,calc(100dvh - 16px)); overflow:auto; border:1px solid #c4d4de; border-radius:7px; background:#fff; color:#354f60; box-shadow:0 8px 24px #1d39452b; }
+#network-settings .settings-select-menu button { display:flex; align-items:center; justify-content:space-between; gap:12px; width:100%; min-height:30px; padding:6px 9px; border:0; border-radius:4px; background:transparent; color:inherit; text-align:left; font-size:13px; font-weight:400; }
+#network-settings .settings-select-menu button svg { visibility:hidden; }
+#network-settings .settings-select-menu button[aria-selected="true"] { background:#e7f2ef; color:#245f5b; font-weight:600; }
+#network-settings .settings-select-menu button[aria-selected="true"] svg { visibility:visible; }
+#network-settings .settings-select-menu button:hover, #network-settings .settings-select-menu button:focus-visible { background:#edf3f9; outline:1px solid #9bb5c8; outline-offset:-1px; }

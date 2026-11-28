@@ -9,24 +9,57 @@
   const handle = get('viewport-handle');
   const minimize=document.createElement('button');minimize.id='viewport-minimize';minimize.type='button';minimize.setAttribute('aria-controls','viewport-map');
   const panelHeader=document.createElement('div');panelHeader.className='viewport-panel-header';handle.before(panelHeader);panelHeader.append(handle,minimize);
-  let expandedPosition=null;
-  minimize.onclick=()=>{if(!overview.hidden)expandedPosition={x:panel.offsetLeft,y:panel.offsetTop};moving=null;overview.hidden=!overview.hidden;overview.style.display=overview.hidden?'none':'';minimize.setAttribute('aria-expanded',String(!overview.hidden));minimize.title=overview.hidden?'Restore viewport':'Minimize viewport';minimize.setAttribute('aria-label',minimize.title);minimize.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true">'+(overview.hidden?'<path d="m6 14 6-6 6 6"/>':'<path d="M5 17h14"/>')+'</svg>';if(overview.hidden)anchorCollapsedPanel();else if(expandedPosition)placePanel(expandedPosition.x,expandedPosition.y);};
-  minimize.setAttribute('aria-expanded','true');minimize.setAttribute('aria-label','Minimize viewport');minimize.title='Minimize viewport';minimize.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 17h14"/></svg>';
+  let expandedPosition = null;
+  let anchored = true;
+  function setCollapsed(collapsed) {
+    moving = null;
+    overview.hidden = collapsed;
+    overview.style.display = collapsed ? 'none' : '';
+    minimize.setAttribute('aria-expanded', String(!collapsed));
+    minimize.title = collapsed ? 'Restore viewport' : 'Minimize viewport';
+    minimize.setAttribute('aria-label', minimize.title);
+    minimize.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (collapsed ? '<path d="m6 14 6-6 6 6"/>' : '<path d="M5 17h14"/>') + '</svg>';
+  }
+  minimize.onclick = () => {
+    if (!overview.hidden) expandedPosition = anchored ? null : {x: panel.offsetLeft, y: panel.offsetTop};
+    setCollapsed(!overview.hidden);
+    if (overview.hidden || !expandedPosition) anchorCollapsedPanel();
+    else placePanel(expandedPosition.x, expandedPosition.y);
+  };
   let moving = null;
   const camera = { x: 0, y: 0, zoom: 1 };
   let pan = null;
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
   function anchorCollapsedPanel() {
-    panel.style.left='auto';panel.style.top='auto';panel.style.right='10px';panel.style.bottom='10px';
+    const location = window.NetworkExplorerSettings?.viewportLocation || 'bottom-right';
+    anchored = true;
+    panel.style.left = location.endsWith('left') ? '10px' : 'auto';
+    panel.style.right = location.endsWith('right') ? '10px' : 'auto';
+    panel.style.top = location.startsWith('top') ? '10px' : 'auto';
+    panel.style.bottom = location.startsWith('bottom') ? '10px' : 'auto';
   }
   function placePanel(x, y) {
     if(overview.hidden){anchorCollapsedPanel();return;}
+    anchored = false;
     panel.style.left = `${clamp(x, 0, stage.clientWidth - panel.offsetWidth)}px`;
     panel.style.top = `${clamp(y, 0, stage.clientHeight - panel.offsetHeight)}px`;
     panel.style.right = 'auto';
     panel.style.bottom = 'auto';
   }
+  setCollapsed((window.NetworkExplorerSettings?.viewportState || 'collapsed') === 'collapsed');
+  anchorCollapsedPanel();
+  document.addEventListener('network-settings-change', event => {
+    if (event.detail?.name === 'viewportState') {
+      expandedPosition = null;
+      setCollapsed(window.NetworkExplorerSettings.viewportState === 'collapsed');
+      anchorCollapsedPanel();
+    } else if (event.detail?.name === 'viewportLocation') {
+      expandedPosition = null;
+      moving = null;
+      anchorCollapsedPanel();
+    }
+  });
   handle.addEventListener('pointerdown', event => {
     if (event.button !== 0 || overview.hidden) return;
     event.preventDefault();
@@ -51,7 +84,7 @@
     placePanel(panel.offsetLeft + direction[0] * 12, panel.offsetTop + direction[1] * 12);
   });
   new ResizeObserver(() => {
-    if (panel.style.left) placePanel(panel.offsetLeft, panel.offsetTop);
+    if (!anchored) placePanel(panel.offsetLeft, panel.offsetTop);
   }).observe(stage);
 
   // Keep a small margin around all rendered nodes, labels and connections.
