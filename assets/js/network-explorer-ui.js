@@ -524,6 +524,7 @@
     }
   };
   const arrivedFlights = new Set();
+  let stepPaused = false, stepAnimating = false;
   let flightPaused = false,
     phaseCallback = null,
     phaseRemaining = 0,
@@ -541,13 +542,17 @@
     }
     const button = $("pause-animation");
     if (!button) return;
-    button.hidden = immediate && !net.hasOspf();
-    button.disabled = !phaseCallback && !net.hasOspf();
-    if ($("ospf-step")) $("ospf-step").hidden = !net.hasOspf();
-    button.setAttribute("aria-pressed", String(flightPaused || (net.hasOspf() && ospfPaused)));
-    button.title = net.hasOspf() ? (ospfPaused ? "Run simulation" : "Pause simulation") : flightPaused ? "Resume animation" : "Pause animation";
+    button.hidden = immediate && !net.hasOspf() && !stepPaused;
+    button.disabled = !phaseCallback && !net.hasOspf() && !stepPaused;
+    if ($("ospf-step")) {
+      $("ospf-step").hidden = false;
+      $("ospf-step").disabled = stepAnimating || fastForwarding || !(staged || net.queue.length);
+    }
+    button.setAttribute("aria-pressed", String(stepPaused || flightPaused || (net.hasOspf() && ospfPaused)));
+    button.title = stepPaused ? "Resume simulation" : net.hasOspf() ? (ospfPaused ? "Run simulation" : "Pause simulation") : flightPaused ? "Resume animation" : "Pause animation";
+    button.title += " (Shift+F5)";
     button.setAttribute("aria-label", button.title);
-    button.innerHTML = (flightPaused || (net.hasOspf() && ospfPaused))
+    button.innerHTML = (stepPaused || flightPaused || (net.hasOspf() && ospfPaused))
       ? '<svg class="playback-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m8 5 11 7-11 7Z"/></svg>'
       : '<svg class="playback-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="M8 5v14M16 5v14"/></svg>';
     $("traffic").classList.toggle("flight-paused", flightPaused);
@@ -567,6 +572,8 @@
     updatePauseControl();
   }
   function stop() {
+    stepPaused = false;
+    stepAnimating = false;
     running = false;
     clearTimeout(timer);
     timer = null;
@@ -5089,6 +5096,7 @@
     );
   }
   function stage() {
+    if (stepPaused) { running = false; updatePauseControl(); return; }
     if(net.hasOspf() && ospfPaused) return;
     if ($("speed").value === "0") {
       fastForward();
@@ -8021,7 +8029,7 @@
     $('operation-replay-banner').hidden=true;
     for(const [element,previous] of replay.inert)element.inert=previous;
     document.body.classList.remove('operation-replay');
-    $('ospf-step').title='Step one simulation event';$('ospf-step').setAttribute('aria-label','Step one simulation event');
+    $('ospf-step').title='Step one simulation event (F10)';$('ospf-step').setAttribute('aria-label','Step one simulation event (F10)');
     render(); NetworkExplorerCapture.restoreView(replay.capture,net); window.NetworkExplorerViewport?.restore(replay.camera);
     $(replay.entry.id+'-replay')?.focus({preventScroll:true});
   }
@@ -8726,10 +8734,10 @@
   fastForwardButton.id = "fast-forward";
   fastForwardButton.type = "button";
   fastForwardButton.className = "canvas-icon-button";
-  fastForwardButton.title = "Finish current exchange immediately";
+  fastForwardButton.title = "Finish current exchange immediately (F5)";
   fastForwardButton.setAttribute(
     "aria-label",
-    "Finish current exchange immediately",
+    "Finish current exchange immediately (F5)",
   );
   fastForwardButton.innerHTML =
     '<svg class="playback-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m3 6 7 6-7 6m7-12 7 6-7 6M21 6v12"/></svg>';
@@ -8737,6 +8745,7 @@
   speedGroup.append(fastForwardButton, pauseAnimation);
   pauseAnimation.onclick = () => {
     if(operationReplay){toggleOperationReplay();return;}
+    if(stepPaused){stepPaused=false;ospfPaused=false;running=true;stage();return;}
     if(net.hasOspf()){ospfPaused=!ospfPaused;if(!phaseCallback){updatePauseControl();if(!ospfPaused&&net.queue.length&&!staged){running=true;stage();}return;}}
     if (!phaseCallback) return;
     if (flightPaused) {
@@ -8755,10 +8764,59 @@
     }
   };
   const ospfStep = document.createElement('button');
-  ospfStep.id='ospf-step';ospfStep.type='button';ospfStep.className='canvas-icon-button';ospfStep.title='Step one simulation event';ospfStep.setAttribute('aria-label',ospfStep.title);
+  ospfStep.id='ospf-step';ospfStep.type='button';ospfStep.className='canvas-icon-button';ospfStep.title='Step one simulation event (F10)';ospfStep.setAttribute('aria-label',ospfStep.title);
   ospfStep.innerHTML='<svg class="playback-glyph" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 5 10 7-10 7ZM19 5v14"/></svg>';
   speedGroup.append(ospfStep);
-  ospfStep.onclick=()=>{if(operationReplay){operationReplay.playing=false;replayOperationStep();return;}if(!net.hasOspf())return;ospfPaused=true;stop();if($('examine').open)$('examine').close();if(staged)commit(true);else{if(!net.queue.length)net.advanceOspf();const count=net.results.length;const report=net.next();operations.capture(net,report,networkIdentity());publishResults(count);}render();updatePauseControl();};
+  fastForwardButton.setAttribute("aria-keyshortcuts", "F5");
+  pauseAnimation.setAttribute("aria-keyshortcuts", "Shift+F5");
+  ospfStep.setAttribute("aria-keyshortcuts", "F10");
+  document.addEventListener("keydown", (event) => {
+    if (event.ctrlKey || event.altKey || event.metaKey ||
+        !["F5", "F10"].includes(event.key) || (event.key === "F10" && event.shiftKey)) return;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (event.repeat || document.body.classList.contains("welcome-open") ||
+        document.querySelector("dialog[open]")) return;
+    const button = event.key === "F10" ? ospfStep : event.shiftKey ? pauseAnimation : fastForwardButton;
+    if (!button.disabled && !button.hidden && !button.closest("[inert]") && button.getClientRects().length)
+      button.click();
+  }, true);
+
+  ospfStep.onclick = () => {
+    if (operationReplay) { operationReplay.playing = false; replayOperationStep(); return; }
+    if (stepAnimating || fastForwarding || (!staged && !net.queue.length)) return;
+    stop();
+    if (net.hasOspf()) ospfPaused = true;
+    if ($("examine").open) $("examine").close();
+    simulationExamining = false;
+    $("traffic").replaceChildren();
+    $("ospf-traffic").replaceChildren();
+    arrivedFlights.clear();
+    if (!staged) {
+      const trial = Object.assign(new NetworkExplorer.Network(), JSON.parse(JSON.stringify(net)));
+      trial.copyRuntimeFrom(net);
+      const report = trial.next();
+      if (!report) { adoptTrafficNetwork(trial); render(); return; }
+      staged = { trial, report };
+    }
+    const report = staged.report;
+    flashFilterTraffic(report);
+    stepAnimating = true;
+    const duration = Number($("speed").value);
+    const finish = () => {
+      commit(true);
+      stepAnimating = false;
+      stepPaused = !!net.queue.length;
+      $("traffic").replaceChildren();
+      render();
+    };
+    if (!duration) { finish(); return; }
+    if (report.link) animateFlights([report]);
+    else if (report.kind.endsWith("-application") && (report.kind !== "echo-application" || report.echoDelivery))
+      animateApplicationDelivery(report);
+    setSimulationStatus({ active: true });
+    schedulePhase(finish, report.link || report.kind.endsWith("-application") ? duration : 100);
+  };
   setInterval(()=>{if(operationReplay||!net.hasOspf()||ospfPaused||flightPaused||staged||running||candidateBase||$('examine').open||simulationExamining||document.body.classList.contains('welcome-open'))return;
     if(!net.queue.length)net.advanceOspf();
     if(net.queue.length){running=true;stage();}else updatePauseControl();

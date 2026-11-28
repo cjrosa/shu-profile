@@ -3,7 +3,7 @@ main:has(.echo-debugger):not(.right-collapsed){grid-template-columns:180px minma
 main.left-collapsed:has(.echo-debugger):not(.right-collapsed){grid-template-columns:42px minmax(320px,1fr) minmax(420px,var(--inspector-width,510px))}
 .echo-debugger{background:#101012;color:#d4d4d4;border:1px solid #343438;border-radius:7px;overflow:hidden;font:12px/1.5 Consolas,'Cascadia Code',monospace;color-scheme:dark}
 .echo-debugger button,.echo-debugger input,.echo-debugger select{font:inherit;color:#ddd;background:#252528;border:1px solid #45454b;border-radius:3px;min-height:28px}
-.echo-debugger button:hover{background:#38383e}.echo-debugger button:focus-visible,.echo-debugger input:focus-visible,.echo-debugger select:focus-visible{outline:2px solid #75beff;outline-offset:1px}
+.echo-debugger button:hover{background:#38383e}.echo-debugger button:focus-visible,.echo-debugger input:focus-visible,.echo-debugger select:focus-visible{outline: 1px solid #75beff;outline-offset:1px}
 .echo-debugger button:disabled{opacity:.4;cursor:default}.echo-debugger summary{cursor:pointer;padding:8px;color:#bfc6ce}
 .echo-settings{margin:0 0 8px;font:12px/1.4 system-ui,sans-serif;color:inherit}
 .echo-fields{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:5px 8px;padding:5px 0}
