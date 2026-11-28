@@ -10414,3 +10414,14 @@ body[data-platform="paloalto"] #inspector .vlan-row { grid-template-columns:minm
   font-style: italic;
   opacity: .8;
 }
+
+#message:has(.placement-message-icon) { display:flex; align-items:center; gap:12px; }
+#message .placement-message-icon { width:38px; height:38px; flex:0 0 38px; }
+
+.palette-placement-preview { position:fixed; z-index:10000; width:52px; height:52px; transform:translate(-50%, -50%); pointer-events:none; opacity:.75; filter:drop-shadow(0 2px 3px #29394b30); }
+.palette-placement-preview[hidden] { display:none; }
+.palette-placement-preview > svg { display:block; width:100%; height:100%; }
+
+.wireless-activity-waves { pointer-events:none; fill:none; stroke:#5e8eac; stroke-width:1.5; }
+.wireless-activity-waves circle { vector-effect:non-scaling-stroke; }
+@media (prefers-reduced-motion: reduce) { .wireless-activity-waves { display:none; } }

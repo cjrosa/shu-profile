@@ -4936,6 +4936,34 @@
       if (!report.link) continue;
       const link = net.links.find((l) => l.id === report.link);
       if (!link) continue;
+      if (link.medium === "wifi" && duration > 0) {
+        const sender = net.device(report.from);
+        const waves = document.createElementNS(ns, "g");
+        waves.setAttribute("class", "wireless-activity-waves");
+        waves.setAttribute("aria-hidden", "true");
+        waves.setAttribute("transform", "translate(" + sender.x + " " + sender.y + ")");
+        for (let i = 0; i < 3; i++) {
+          const ring = document.createElementNS(ns, "circle");
+          ring.setAttribute("r", "30");
+          ring.setAttribute("opacity", "0");
+          for (const [attribute, from, to] of [["r", "30", "95"], ["opacity", ".45", "0"]]) {
+            const pulse = document.createElementNS(ns, "animate");
+            pulse.setAttribute("attributeName", attribute);
+            pulse.setAttribute("from", from);
+            pulse.setAttribute("to", to);
+            pulse.setAttribute("dur", duration * .7 + "s");
+            pulse.setAttribute("begin", "indefinite");
+            pulse.setAttribute("fill", "freeze");
+            pulse.wirelessDelay = duration * i * .15;
+            ring.append(pulse);
+            motions.push(pulse);
+            if (background && i === 2 && attribute === "opacity")
+              pulse.addEventListener("endEvent", () => waves.remove(), { once: true });
+          }
+          waves.append(ring);
+        }
+        layer.append(waves);
+      }
       const circle = document.createElementNS(ns, "circle");
       circle.setAttribute("r", "8");
       circle.setAttribute(
@@ -4979,7 +5007,7 @@
     }
     const start = $("canvas").getCurrentTime();
     motions.forEach((m) =>
-      m.beginElementAt(start - $("canvas").getCurrentTime()),
+      m.beginElementAt(start - $("canvas").getCurrentTime() + (m.wirelessDelay || 0)),
     );
   }
   function animateApplicationDelivery(report) {
@@ -5931,11 +5959,55 @@
   }
 
   let placing = null;
+  const placementPreview = document.createElement("div");
+  placementPreview.className = "palette-placement-preview";
+  placementPreview.setAttribute("aria-hidden", "true");
+  placementPreview.hidden = true;
+  document.body.append(placementPreview);
+  $("canvas").addEventListener("pointermove", (e) => {
+    if ((!placing && !placingNote) || !placementPreview.firstChild) return;
+    placementPreview.style.left = e.clientX + "px";
+    placementPreview.style.top = e.clientY + "px";
+    placementPreview.hidden = false;
+  });
+  $("canvas").addEventListener("pointerleave", () => { placementPreview.hidden = true; });
+  window.addEventListener("blur", () => { placementPreview.hidden = true; });
   function finishPlacement() {
+    placementPreview.hidden = true;
+    placementPreview.replaceChildren();
     placingNote = false;
     placing = null;
     $("canvas").classList.remove("placing");
     cancelConnect();
+  }
+  function showPlacementMessage(kind, type) {
+    const button = [...$("left-panel").querySelectorAll("button")].find(button => {
+      const item = paletteItem(button);
+      return item?.kind === kind && item.type === type;
+    });
+    const name = button?.querySelector("span")?.textContent.trim() || (kind === "application" ? appLabel(type) : type);
+    const instruction = kind === "certificate"
+      ? "Click a Web Server or its host to attach a certificate."
+      : kind === "application"
+        ? "Click a host to install " + name + ", or empty canvas to place it."
+        : "Click an empty spot on the canvas to place " + name + ".";
+    say(instruction + " Press Esc to cancel.");
+    const source = button?.querySelector("svg");
+    if (source) {
+      const icon = source.cloneNode(true);
+      const originals = [source, ...source.querySelectorAll("*")];
+      [icon, ...icon.querySelectorAll("*")].forEach((element, i) => {
+        const style = getComputedStyle(originals[i]);
+        for (const property of ["fill", "stroke", "stroke-width", "stroke-linecap", "stroke-linejoin"])
+          element.style.setProperty(property, style.getPropertyValue(property));
+      });
+      icon.setAttribute("aria-hidden", "true");
+      icon.classList.add("placement-message-icon");
+      $("message").prepend(icon);
+      const preview = icon.cloneNode(true);
+      preview.classList.remove("placement-message-icon");
+      placementPreview.replaceChildren(preview);
+    }
   }
   function beginPlacement(kind, type) {
     if (!editable()) return;
@@ -5945,11 +6017,7 @@
     appConnecting = null;
     placing = { kind, type };
     svg.classList.add("placing");
-    say(
-      "Click the canvas to place " +
-        (kind === "application" ? appLabel(type) : type) +
-        ". Escape cancels.",
-    );
+    showPlacementMessage(kind, type);
   }
   function addFromPalette(type) {
     beginPlacement("device", type);
@@ -6013,7 +6081,7 @@
   $('left-panel').append(toolsPalette);
   const certificateGlyph='<svg viewBox="0 0 48 48" aria-hidden="true"><path d="M9 4h24l6 6v25H9ZM15 13h16M15 19h12"/><circle cx="29" cy="30" r="7"/><path d="m24 36-2 9 7-4 7 4-2-9"/></svg>';
   const certificateButton=document.createElement('button');certificateButton.id='add-certificate';certificateButton.type='button';certificateButton.title='Attach certificate to a Web Server';certificateButton.setAttribute('aria-label','Add certificate');certificateButton.innerHTML=certificateGlyph+'<span>Certificate</span>';appPalette.querySelector('.palette').append(certificateButton);
-  certificateButton.onclick=()=>{beginPlacement('certificate','certificate');say('Click a Web Server application or its host to attach a simulated certificate. Escape cancels.');};
+  certificateButton.onclick=()=>{beginPlacement('certificate','certificate');};
   certificateButton.draggable=true;certificateButton.ondragstart=e=>{if(!editable()){e.preventDefault();return;}e.dataTransfer.setData('application/x-network-certificate','certificate');};
   function attachCertificate(host){const d=net.device(host);if(!d?.webServer)throw Error('Choose a host with a Web Server installed.');if(d.webServer.certificateName)throw Error('This server already has a certificate. Edit it in Web Server settings.');const name=net.devices.flatMap(x=>x.dnsServer?.records||[]).find(r=>r.address===d.ip)?.name||d.ip||'server.example';net.configureWeb(d.id,{...d.webServer,tls:true,port:d.webServer.port===80?443:d.webServer.port,certificateName:name,certificateTrusted:true,certificateValid:true});selected='web:'+host;}
   function bindApplicationButton(button, type) {
@@ -8803,7 +8871,7 @@
     finishPlacement();
     placingNote = true;
     svg.classList.add("placing");
-    say("Click empty canvas to place a note. Escape cancels.");
+    showPlacementMessage("note", "note");
   };
   function paletteItem(button){
     if(button.dataset.paletteApplication)return {kind:'application',type:button.dataset.paletteApplication};
