@@ -9,7 +9,6 @@
   const handle = get('viewport-handle');
   const minimize=document.createElement('button');minimize.id='viewport-minimize';minimize.type='button';minimize.setAttribute('aria-controls','viewport-map');
   const panelHeader=document.createElement('div');panelHeader.className='viewport-panel-header';handle.before(panelHeader);panelHeader.append(handle,minimize);
-  let expandedPosition = null;
   let anchored = true;
   function setCollapsed(collapsed) {
     moving = null;
@@ -21,10 +20,10 @@
     minimize.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + (collapsed ? '<path d="m6 14 6-6 6 6"/>' : '<path d="M5 17h14"/>') + '</svg>';
   }
   minimize.onclick = () => {
-    if (!overview.hidden) expandedPosition = anchored ? null : {x: panel.offsetLeft, y: panel.offsetTop};
+    const position = anchored ? null : {x: panel.offsetLeft, y: panel.offsetTop};
     setCollapsed(!overview.hidden);
-    if (overview.hidden || !expandedPosition) anchorCollapsedPanel();
-    else placePanel(expandedPosition.x, expandedPosition.y);
+    if (!position) anchorCollapsedPanel();
+    else placePanel(position.x, position.y);
   };
   let moving = null;
   const camera = { x: 0, y: 0, zoom: 1 };
@@ -40,7 +39,6 @@
     panel.style.bottom = location.startsWith('bottom') ? '10px' : 'auto';
   }
   function placePanel(x, y) {
-    if(overview.hidden){anchorCollapsedPanel();return;}
     anchored = false;
     panel.style.left = `${clamp(x, 0, stage.clientWidth - panel.offsetWidth)}px`;
     panel.style.top = `${clamp(y, 0, stage.clientHeight - panel.offsetHeight)}px`;
@@ -51,17 +49,15 @@
   anchorCollapsedPanel();
   document.addEventListener('network-settings-change', event => {
     if (event.detail?.name === 'viewportState') {
-      expandedPosition = null;
       setCollapsed(window.NetworkExplorerSettings.viewportState === 'collapsed');
       anchorCollapsedPanel();
     } else if (event.detail?.name === 'viewportLocation') {
-      expandedPosition = null;
       moving = null;
       anchorCollapsedPanel();
     }
   });
   handle.addEventListener('pointerdown', event => {
-    if (event.button !== 0 || overview.hidden) return;
+    if (event.button !== 0) return;
     event.preventDefault();
     handle.focus();
     const bounds = stage.getBoundingClientRect();

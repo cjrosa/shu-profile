@@ -16,7 +16,19 @@
  const move=(x,y)=>{card.style.left=Math.max(6,Math.min(x,win.innerWidth-card.offsetWidth-6))+'px';card.style.top=Math.max(6,Math.min(y,win.innerHeight-card.offsetHeight-6))+'px';};let drag=null;grab.onpointerdown=e=>{if(e.button!==0)return;e.preventDefault();const r=card.getBoundingClientRect();drag={x:e.clientX,y:e.clientY,left:r.left,top:r.top};grab.setPointerCapture(e.pointerId);};grab.onpointermove=e=>{if(drag)move(drag.left+e.clientX-drag.x,drag.top+e.clientY-drag.y);};grab.onpointerup=grab.onpointercancel=e=>{drag=null;if(grab.hasPointerCapture(e.pointerId))grab.releasePointerCapture(e.pointerId);};grab.onkeydown=e=>{if(!['ArrowLeft','ArrowRight','ArrowUp','ArrowDown'].includes(e.key))return;e.preventDefault();const r=card.getBoundingClientRect(),step=e.shiftKey?30:10;move(r.left+(e.key==='ArrowLeft'?-step:e.key==='ArrowRight'?step:0),r.top+(e.key==='ArrowUp'?-step:e.key==='ArrowDown'?step:0));};
  card.querySelectorAll('.note-mention-link').forEach(link=>link.onclick=()=>doc.dispatchEvent(new win.CustomEvent('note-device-navigate',{detail:link.dataset.deviceId})));hide();grab.focus();
  }
+ // Pointer capture can produce hover/focus events while a handle is dragged.
+ // Cancel delayed tooltips before the handle focuses, and require a fresh hover afterward.
+ const pressedPointers = new Set();
+ doc.addEventListener('pointerdown', e => {
+  pressedPointers.add(e.pointerId);
+  if (!tip.contains(e.target)) hide();
+ }, true);
+ for (const type of ['pointerup', 'pointercancel', 'lostpointercapture']) {
+  doc.addEventListener(type, e => pressedPointers.delete(e.pointerId), true);
+ }
+ win.addEventListener('blur', () => { pressedPointers.clear(); hide(); });
  function scheduleShow(e){
+  if (pressedPointers.size || e.buttons) return;
   if(tip.contains(e.target)){win.clearTimeout(hideTimer);return;}
   const el=e.target.closest('[data-tooltip],button[aria-label]');
   if(!el||el.closest('.pinned-note'))return;
