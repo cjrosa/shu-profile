@@ -97,20 +97,27 @@ window.NetworkExplorerPickers = {
         "web",
         "browser",
         "echo",
+        "generator",
+        "nmap",
+        "spoofer",
+        "firewallApp",
+        "ids",
+        "arpInspection",
         "note",
       ]) {
+        const applicationType = type === "firewallApp" ? "firewall" : type;
         const isDevice = ["host", "switch", "router", "firewall"].includes(type),
           isNote = type === "note",
           label = isNote
             ? "Notes"
             : isDevice
               ? type + " devices"
-              : appLabel(type),
+              : appLabel(applicationType),
           items = isNote
             ? net.notes
             : isDevice
               ? net.devices.filter((d) => (d.role === "firewall" ? "firewall" : d.type) === type)
-              : applications().filter((a) => a.type === type),
+              : applications().filter((a) => a.type === applicationType),
           glyph = isNote
             ? noteSymbol()
             : isDevice
@@ -118,13 +125,15 @@ window.NetworkExplorerPickers = {
                 icon({ type }) +
                 "</svg>"
               : '<svg viewBox="-30 -26 60 52" aria-hidden="true">' +
-                appGlyph(type) +
+                appGlyph(applicationType) +
                 "</svg>",
           group = document.createElement("div"),
           button = document.createElement("button"),
           list = document.createElement("div");
         if (window.NetworkExplorerSettings?.onlyUsedResources && !items.length) continue;
-        const category = isNote ? "notes" : isDevice ? "devices" : "applications";
+        const category = isNote ? "notes" : isDevice ? "devices" :
+          ["nmap", "spoofer", "firewallApp", "ids", "arpInspection"].includes(type) ? "security" : "applications";
+        if (window.NetworkExplorerSettings?.statusBarCategories?.[category] === false) continue;
         group.className = "canvas-device-picker" +
           (previousCategory && previousCategory !== category ? " picker-divider" : "");
         previousCategory = category;

@@ -3,6 +3,13 @@
   'use strict';
   const key = 'network-explorer.settings.onlyUsedResources';
   let onlyUsedResources = false;
+  const statusBarCategories = { devices: true, applications: true, security: true, notes: true };
+  try {
+    const saved = JSON.parse(localStorage.getItem('network-explorer.settings.statusBarCategories'));
+    for (const name of Object.keys(statusBarCategories)) {
+      if (typeof saved?.[name] === 'boolean') statusBarCategories[name] = saved[name];
+    }
+  } catch (_) {}
   try { onlyUsedResources = localStorage.getItem(key) === 'true'; } catch (_) {}
   const preferences = { viewportState: 'collapsed', viewportLocation: 'bottom-right', animationSpeed: '200' };
   const choices = { animationSpeed: ['1100', '600', '200', '100', '0'], viewportState: ['collapsed', 'expanded'], viewportLocation: ['bottom-right', 'bottom-left', 'top-right', 'top-left'] };
@@ -13,6 +20,7 @@
     } catch (_) {}
   }
   window.NetworkExplorerSettings = { get onlyUsedResources() { return onlyUsedResources; },
+    get statusBarCategories() { return { ...statusBarCategories }; },
     get animationSpeed() { return preferences.animationSpeed; },
     get viewportState() { return preferences.viewportState; }, get viewportLocation() { return preferences.viewportLocation; } };
   const gear = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 3 .6-1h4.8l.6 3 2 .9 2.7-1 2.4 4.2-2.1 2v2l2.1 2-2.4 4.2-2.7-1-2 .9-.6 3H9.6L9 19l-2-.9-2.7 1L1.9 15l2.1-2v-2L1.9 9l2.4-4.2 2.7 1 2-.9Z"/><circle cx="12" cy="12" r="3.5"/></svg>';
@@ -26,6 +34,30 @@
     dialog.querySelector('.settings-content > h3').textContent = 'Settings';
     dialog.querySelector('nav').insertAdjacentHTML('beforeend', '<button type="button">Viewport</button><button type="button">Animation</button>');
     dialog.querySelector('.settings-row').dataset.category = 'Status Bar';
+    const categoryRow = document.createElement('section');
+    categoryRow.className = 'settings-row'; categoryRow.dataset.category = 'Status Bar';
+    categoryRow.innerHTML = '<h4 id="status-categories-title">Resources: Include Types</h4><p>Choose which resource groups appear in the status bar. Show Only Used also applies to these groups.</p><div class="settings-resource-categories" role="group" aria-labelledby="status-categories-title"></div>';
+    const categoryLabels = { devices: 'Devices', applications: 'Applications', security: 'Security', notes: 'Notes' };
+    const categoryHints = { devices: 'Hosts, switches, routers, and firewall devices', applications: 'DHCP, DNS, Web Server, Browser, Echo, and Traffic Generator', security: 'Nmap, ARP Spoofer, firewall applications, IDS/IPS, and ARP Inspection', notes: 'Canvas notes' };
+    for (const [name, label] of Object.entries(categoryLabels)) {
+      const field = document.createElement('label');
+      field.innerHTML = '<input type="checkbox"><span>' + label + '</span>';
+      field.title = categoryHints[name];
+      const input = field.querySelector('input');
+      input.checked = statusBarCategories[name];
+      input.addEventListener('change', () => {
+        statusBarCategories[name] = input.checked;
+        try {
+          localStorage.setItem('network-explorer.settings.statusBarCategories', JSON.stringify(statusBarCategories));
+          dialog.querySelector('.settings-save-status').textContent = '';
+        } catch (_) {
+          dialog.querySelector('.settings-save-status').textContent = 'Applied for this session. Browser storage is unavailable.';
+        }
+        document.dispatchEvent(new CustomEvent('network-settings-change', { detail: { name: 'statusBarCategories' } }));
+      });
+      categoryRow.querySelector('div').append(field);
+    }
+    dialog.querySelector('.settings-row').after(categoryRow);
     dialog.querySelector('.settings-empty').insertAdjacentHTML('beforebegin',
       '<section class="settings-row" data-category="Viewport"><h4><label for="settings-viewportState">Viewport: Default State</label></h4><p>Choose how the viewport starts. You can still expand or collapse it on the canvas.</p><select id="settings-viewportState"><option value="collapsed">Collapsed</option><option value="expanded">Expanded</option></select></section>' +
       '<section class="settings-row" data-category="Viewport"><h4><label for="settings-viewportLocation">Viewport: Location</label></h4><p>Choose the starting corner. Drag the viewport to move it, whether collapsed or expanded.</p><select id="settings-viewportLocation"><option value="bottom-right">Bottom right</option><option value="bottom-left">Bottom left</option><option value="top-right">Top right</option><option value="top-left">Top left</option></select></section>');

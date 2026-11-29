@@ -10478,3 +10478,4 @@ body[data-platform="paloalto"] #inspector .vlan-row { grid-template-columns:minm
 #network-settings .settings-select-menu button[aria-selected="true"] { background:#e7f2ef; color:#245f5b; font-weight:600; }
 #network-settings .settings-select-menu button[aria-selected="true"] svg { visibility:visible; }
 #network-settings .settings-select-menu button:hover, #network-settings .settings-select-menu button:focus-visible { background:#edf3f9; outline:1px solid #9bb5c8; outline-offset:-1px; }
+#network-settings .settings-resource-categories { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 16px; }
