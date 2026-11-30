@@ -10039,6 +10039,10 @@ body[data-platform="paloalto"] #inspector .vlan-row { grid-template-columns:minm
 #inspector .wireless-settings button { min-height: 25px; padding: 3px 7px; margin: 0; font-size: 11px; border-radius: 5px; }
 #inspector .wireless-settings .wifi-icon-button { display: inline-flex; align-items: center; justify-content: center; width: 26px; height: 26px; padding: 4px; }
 #inspector .wireless-settings .wifi-icon-button svg { width: 16px; height: 16px; flex: none; }
+#inspector .wireless-settings .wifi-password-field { position: relative; display: block; min-width: 0; }
+#inspector .wireless-settings .wifi-password-field input { padding-right: 30px; }
+#inspector .wireless-settings .wifi-password-reveal { position: absolute; right: 2px; top: 50%; transform: translateY(-50%); width: 23px; height: 23px; min-height: 0; border: 0; background: transparent; box-shadow: none; color: #61758a; }
+#inspector .wireless-settings .wifi-password-reveal:is(:hover,:focus-visible) { color: #284d73; }
 #inspector .wireless-settings .wifi-actions { display: flex; gap: 5px; margin: 5px 0; }
 #inspector .wireless-settings .wifi-meta { font-size: 11px; line-height: 1.4; color: #61758a; overflow-wrap: anywhere; }
 #inspector .wireless-settings { padding-right: 4px; }

@@ -30,6 +30,16 @@
     }
     const paths={connect:'<path d="M3 8q9-9 18 0M6 12q6-6 12 0M9 16q3-3 6 0"/><circle cx="12" cy="20" r="1"/>',disconnect:'<path d="m3 3 18 18M3 8q2-2 4-3m4-1q6-1 10 4M6 12q2-2 5-2m5 1 2 1M9 16q3-3 6 0"/><circle cx="12" cy="20" r="1"/>',save:'<path d="M4 3h13l4 4v14H3V3h1ZM7 3v6h10V3M7 21v-8h10v8"/>'};
     section.querySelectorAll('button').forEach(button=>{const kind=d.role==='ap'?'save':button.id==='wifi-disconnect'?'disconnect':'connect';const label={connect:'Connect Wi-Fi',disconnect:'Disconnect Wi-Fi',save:'Save Wi-Fi settings'}[kind];button.classList.add('wifi-icon-button');button.title=label;button.dataset.tooltip=label;button.setAttribute('aria-label',label);button.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">'+paths[kind]+'</svg>';});
+    const password=section.querySelector('input[type="password"]');
+    const passwordField=document.createElement('span');passwordField.className='wifi-password-field';
+    password.replaceWith(passwordField);passwordField.append(password);
+    const reveal=document.createElement('button');reveal.type='button';reveal.className='wifi-icon-button wifi-password-reveal';
+    reveal.setAttribute('aria-label','Hover to show password');reveal.setAttribute('aria-controls',password.id);reveal.tabIndex=-1;
+    reveal.innerHTML='<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/></svg>';
+    const show=()=>{password.type='text';};const hide=()=>{password.type='password';};
+    reveal.onpointerenter=e=>{if(e.pointerType==='mouse')show();};
+    reveal.onpointerleave=hide;reveal.onpointercancel=hide;
+    passwordField.append(reveal);
     const interfaces=container.querySelector('.interface-chassis');if(interfaces)interfaces.after(section);else container.append(section);
     const choiceIcon=(value)=>{const security=d.role==='ap'?value:n.device(value)?.wireless.security;return '<svg viewBox="0 0 24 24" aria-hidden="true">'+(security==='wpa2'?'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0v3M12 14v3"/>':security==='open'?'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V7a4 4 0 0 1 8 0M12 14v3"/>':'<path d="M3 8q9-9 18 0M6 12q6-6 12 0M9 16q3-3 6 0"/><circle cx="12" cy="20" r="1"/>')+'</svg>';};
     styleSelect(d.role==='ap'?'wifi-security':'wifi-network',d.role==='ap'?'Security':'Network',choiceIcon);
