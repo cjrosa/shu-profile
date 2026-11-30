@@ -241,6 +241,43 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
 #btn-skip-target { position: absolute; right: 0; top: 50%; transform: translateY(-50%); margin: 0; }
 .distance-preview { cursor: pointer; }
 .distance-preview:hover, .distance-preview:focus-visible { outline: 2px solid #3979b9; outline-offset: 1px; }
+
+/* Dijkstra's round-by-round trace uses the existing panel and token palette. */
+.dijkstra-trace { margin-top: 10px; border: 1px solid #dbe5ef; border-radius: 8px; color: #526e88; background: #fff; }
+.dijkstra-trace summary { cursor: pointer; padding: 10px 12px; font-size: 12px; font-weight: 600; }
+.dijkstra-trace summary:focus-visible { outline: 2px solid #3979b9; outline-offset: 2px; }
+.trace-help { margin-top: 10px; }
+.trace-help, .trace-progress { font-size: 11px; line-height: 1.5; padding: 0 12px 8px; }
+.trace-scroll { overflow-x: auto; overflow-y: hidden; padding-bottom: 18px; }
+.trace-table { width: 100%; border-collapse: collapse; font-size: 11px; font-variant-numeric: tabular-nums; }
+.trace-table th, .trace-table td { padding: 8px 10px; text-align: center; white-space: nowrap; border-top: 1px solid #e2e8ef; }
+.trace-table th { background: #f8fafc; font-weight: 600; }
+.trace-table td:nth-child(2) { text-align: left; }
+.trace-table tr.trace-current { background: #f0f5fc; }
+.trace-value { display: inline-block; }
+.trace-changed { background: #e6f1fb; color: #0c447c; font-weight: 500; border-radius: 4px; padding: 2px 5px; }
+.trace-table .token { width: 20px; height: 20px; font-size: 10px; margin-right: 3px; }
+
+#trace-canvas { position: relative; min-width: 100%; width: max-content; }
+#trace-canvas .trace-table { min-width: 100%; }
+#trace-links { position: absolute; inset: 0; width: 100%; height: 100%; pointer-events: none; overflow: visible; }
+#trace-links > path { fill: none; stroke: #3979b9; stroke-width: 1.8; stroke-linecap: round; }
+[data-trace-node] { cursor: pointer; border-radius: 4px; }
+[data-trace-node]:focus-visible, .trace-path-cell { outline: 2px solid #3979b9; outline-offset: 2px; background: #e6f1fb; color: #0c447c; }
+.trace-final { font-weight: 750; color: #085041; background: #e1f5ee; padding: 2px 5px; }
+.trace-color-legend { display: flex; flex-wrap: wrap; gap: 6px 16px; padding: 10px 12px 0; font-size: 11px; line-height: 1.5; color: #526e88; }
+.trace-color-legend > span { display: inline-flex; align-items: center; gap: 5px; }
+.trace-swatch { display: inline-block; width: 14px; height: 14px; padding: 0; border: 1px solid #dbe5ef; border-radius: 4px; background: #fff; }
+.trace-swatch.trace-changed { background: #e6f1fb; }
+.trace-swatch.trace-final { background: #e1f5ee; }
+.trace-blue-pulse { position: relative; }
+.trace-blue-pulse::after { content: ''; position: absolute; left: 50%; top: 50%; width: 34px; height: 34px; border: 2px solid #3979b9; border-radius: 50%; pointer-events: none; animation: trace-blue-ring 900ms ease-out var(--trace-pulse-delay, 0ms) both; }
+@keyframes trace-blue-ring {
+  0% { transform: translate(-50%, -50%) scale(.55); opacity: 0; }
+  15% { opacity: .8; }
+  100% { transform: translate(-50%, -50%) scale(1.55); opacity: 0; }
+}
+@media (prefers-reduced-motion: reduce) { .trace-blue-pulse::after { animation: none; display: none; } }
 </style>
 </head>
 <body>
@@ -353,6 +390,20 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
     </div>
     <div class="status-bar" id="status" role="status" aria-live="polite" aria-atomic="true"></div>
   </section>
+
+  <details id="dijkstra-trace" class="dijkstra-trace" hidden>
+    <summary>Algorithm table <span id="trace-count"></span></summary>
+    <div class="trace-scroll" tabindex="0" role="region" aria-label="Dijkstra algorithm table"><div id="trace-canvas"><table class="trace-table" aria-label="Dijkstra rounds and current step"><thead id="trace-head"></thead><tbody id="trace-body"></tbody></table><svg id="trace-links" aria-hidden="true"></svg></div></div>
+    <div class="trace-color-legend" aria-label="Table color legend">
+      <span><i class="trace-swatch trace-changed" aria-hidden="true"></i>Blue: discovered or improved</span>
+      <span><i class="trace-swatch trace-final" aria-hidden="true"></i><strong>Green: finalized this round</strong></span>
+      <span><i class="trace-swatch" aria-hidden="true"></i>Plain: unchanged, tentative</span>
+      <span>Blank: already settled</span>
+      <span>&infin;: not yet reached</span>
+    </div>
+    <p class="trace-help">D = best known distance; p = previous vertex on the path; N′ = settled vertices.</p>
+    <p id="trace-progress" class="trace-progress" role="status" aria-live="polite"></p>
+  </details>
 
   <aside id="order-alert" class="order-alert" aria-labelledby="order-alert-title" hidden>
     <h2 id="order-alert-title"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><path d="M12 3 2 21h20L12 3Z"/><path d="M12 9v5m0 3v.1"/></svg>Alert</h2>
@@ -1178,6 +1229,7 @@ function runDijkstra(graph, startId, directed, targetId) {
       const path = buildPath(u);
       const pathStr = path ? path.join(' → ') : `${startId} → ${u}`;
       snap(`Found ${u}. Shortest path: ${pathStr}; distance ${dist[u]}.`, 'found', null, null, path);
+      steps[steps.length-1].traceRound = true;
       break;
     }
 
@@ -1214,6 +1266,7 @@ function runDijkstra(graph, startId, directed, targetId) {
         '', next, candidates
       );
     }
+    steps[steps.length-1].traceRound = true;
   }
 
   if (!steps.some(s => s.msgClass==='found')) {
@@ -1406,6 +1459,7 @@ function stepBack() {
     renderAll(false);
   } else if (stepIndex===1) {
     stepIndex=0;
+    renderDijkstraTrace(false);
     selPhase='ready';
     renderGraph(false);
     renderSidebar();
@@ -1623,7 +1677,7 @@ function renderGraph(animate) {
   // ── Build path lookup for found state ──
   const pathNodes = new Set();
   const pathEdges = new Set();
-  const foundPath = activeTab === 'dijk' && !targetNode && distancePreviewPath ? distancePreviewPath : step && step.path;
+  const foundPath = activeTab === 'dijk' && distancePreviewPath ? distancePreviewPath : step && step.path;
   if (foundPath && foundPath.length > 0) {
     foundPath.forEach(n => pathNodes.add(n));
     for (let i = 0; i < foundPath.length - 1; i++) {
@@ -2314,6 +2368,121 @@ function animateOutputPush(oldPositions, stackPositions) {
   });
 }
 
+
+// Completed rounds remain visible while the current row follows each playback event.
+
+function clearTracePreview() {
+  document.getElementById('trace-links')?.replaceChildren();
+  document.querySelectorAll('.trace-path-cell').forEach(el => el.classList.remove('trace-path-cell'));
+  clearDistancePreview();
+}
+function previewTracePath(cell, row) {
+  clearTracePreview();
+  // Finish row movement before measuring the cells for the connecting arrows.
+  document.getElementById('dijkstra-trace').getAnimations?.({subtree:true}).forEach(a => a.finish());
+  const id = cell.dataset.traceNode;
+  const path = [], seen = new Set();
+  for (let node=id; node !== undefined && !seen.has(node); node=row.predecessors[node]) {
+    path.unshift(node); seen.add(node);
+  }
+  if (path[0] !== startNode) return;
+  distancePreviewPath = path;
+  renderGraph(false);
+  const overlay = document.getElementById('trace-links');
+  const canvas = document.getElementById('trace-canvas');
+  const bounds = canvas.getBoundingClientRect();
+  overlay.setAttribute('viewBox', '0 0 ' + canvas.offsetWidth + ' ' + canvas.offsetHeight);
+  overlay.innerHTML = '<defs><marker id="trace-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="5" markerHeight="5" orient="auto-start-reverse"><path d="M 0 0 L 10 5 L 0 10 z" fill="#3979b9"/></marker></defs>';
+  let from = cell;
+  from.classList.add('trace-path-cell');
+  for (let i=path.length-2; i>=0; i--) {
+    // Prefer the finalized predecessor available at the hovered historical row.
+    const rowIndex = Array.from(cell.closest('tbody').children).indexOf(cell.closest('tr'));
+    const candidates = Array.from(document.querySelectorAll('#trace-body [data-trace-col="' + path[i] + '"][data-trace-node]')).filter(candidate =>
+      Array.from(candidate.closest('tbody').children).indexOf(candidate.closest('tr')) <= rowIndex &&
+      Number(candidate.dataset.traceDistance) === row.dist[path[i]] &&
+      candidate.dataset.tracePredecessor === (row.predecessors[path[i]] || '')
+    );
+    const to = candidates.find(candidate => candidate.classList.contains('trace-final')) || candidates[0] || document.querySelector('#trace-body [data-trace-settled="' + path[i] + '"]');
+    if (!to) break;
+    to.classList.add('trace-path-cell');
+    const a = from.getBoundingClientRect(), b = to.getBoundingClientRect();
+    const x1=a.left+a.width/2-bounds.left, y1=a.top-bounds.top;
+    const x2=b.left+b.width/2-bounds.left, y2=b.bottom-bounds.top;
+    const line = document.createElementNS('http://www.w3.org/2000/svg','path');
+    line.setAttribute('d', 'M '+x1+' '+y1+' C '+x1+' '+(y1-18)+', '+x2+' '+(y2+18)+', '+x2+' '+y2);
+    line.setAttribute('marker-end','url(#trace-arrow)');
+    overlay.appendChild(line);
+    from=to;
+  }
+}
+
+function renderDijkstraTrace(animate=false) {
+  clearTracePreview();
+  const panel = document.getElementById('dijkstra-trace');
+  panel.hidden = activeTab !== 'dijk';
+  (panel.getAnimations?.({subtree:true}) || []).forEach(a => a.cancel());
+  if (panel.hidden) return;
+  const visible = steps.slice(0, stepIndex);
+  const rows = visible.filter(s => s.traceRound);
+  const currentStep = visible.at(-1);
+  const pending = currentStep && !currentStep.traceRound && currentStep.msgClass !== 'done' && (!rows.length || currentStep.settled.length > rows.at(-1).settled.length);
+  if (pending) rows.push(currentStep);
+  const ids = Object.keys(GRAPHS[graphKey(activeTab, activeSub, activeDir)].nodes);
+  const columns = ids.filter(id => id !== startNode);
+  const body = document.getElementById('trace-body');
+  const oldCount = body.children.length;
+  const oldValues = {};
+  body.lastElementChild?.querySelectorAll('[data-trace-col]').forEach(el => { oldValues[el.dataset.traceCol] = el.textContent; });
+  const oldSettled = body.lastElementChild?.querySelectorAll('[data-trace-settled]').length || 0;
+  const origins = {};
+  body.lastElementChild?.querySelectorAll('[data-trace-col]').forEach(el => {
+    origins[el.dataset.traceCol] = el.getBoundingClientRect();
+  });
+  document.getElementById('trace-count').textContent = ' · ' + rows.length + ' round' + (rows.length === 1 ? '' : 's') + (pending ? ' · updating' : '');
+  document.getElementById('trace-head').innerHTML = '<tr><th scope="col">Round</th><th scope="col">Settled N′</th>' + columns.map(id => '<th scope="col">D(' + id + '), p(' + id + ')</th>').join('') + '</tr>';
+  const current = steps[stepIndex-1];
+  document.getElementById('trace-progress').textContent = !current ? 'Start playback to build the table.' : current.msgClass === 'found' ? 'Target settled; playback stops before checking its outgoing edges.' : current.msgClass === 'done' ? 'Trace complete. Unreachable vertices remain at ∞.' : current.traceRound ? 'Round complete. Continue to select the next vertex.' : 'Step through selection, settling, and each neighbor update. The current row builds as you go.';
+  body.innerHTML = rows.map((row, index) => {
+    const previous = rows[index-1];
+    return '<tr' + (index === rows.length-1 ? ' class="trace-current"' : '') + '><th scope="row">' + index + '</th><td>' + row.settled.map(id => '<span class="token tk-m" tabindex="0" data-trace-node="' + id + '" data-trace-settled="' + id + '" aria-label="Trace shortest path to ' + id + '">' + id + '</span>').join('') + '</td>' + columns.map(id => {
+      const settled = row.settled.includes(id);
+      if (settled && previous?.settled.includes(id)) return '<td></td>';
+      const changed = !settled && Number.isFinite(row.dist[id]) && (!previous || row.dist[id] !== previous.dist[id] || row.predecessors[id] !== previous.predecessors[id]);
+      const value = Number.isFinite(row.dist[id]) ? row.dist[id] + ', ' + (row.predecessors[id] || '—') : '∞';
+      return '<td><span ' + (Number.isFinite(row.dist[id]) ? 'tabindex="0" data-trace-node="' + id + '" aria-label="Trace recorded route to ' + id + ', distance ' + row.dist[id] + '" ' : '') + 'data-trace-distance="' + row.dist[id] + '" data-trace-predecessor="' + (row.predecessors[id] || '') + '" data-trace-col="' + id + '" class="trace-value' + (settled ? ' trace-final' : changed ? ' trace-changed' : '') + '">' + value + '</span></td>';
+    }).join('') + '</tr>';
+  }).join('');
+  body.querySelectorAll('[data-trace-node]').forEach(cell => {
+    const row = rows[Array.from(body.children).indexOf(cell.closest('tr'))];
+    cell.addEventListener('mouseenter', () => previewTracePath(cell, row));
+    cell.addEventListener('focus', () => previewTracePath(cell, row));
+    cell.addEventListener('mouseleave', clearTracePreview);
+    cell.addEventListener('blur', clearTracePreview);
+    cell.addEventListener('keydown', event => { if (event.key === 'Escape') { cell.blur(); clearTracePreview(); } });
+  });
+  panel.ontoggle = () => { if (!panel.open) clearTracePreview(); };
+  if (!animate || !panel.open || !rows.length || matchMedia('(prefers-reduced-motion: reduce)').matches) return;
+  const latest = body.lastElementChild;
+  const selected = rows[rows.length-1].settled.at(-1);
+  const token = latest.querySelector('[data-trace-settled="' + selected + '"]');
+  const header = document.getElementById('trace-head').querySelector('th:nth-child(2)');
+  function moveInto(el, from, delay) {
+    const to = el.getBoundingClientRect();
+    el.animate([{transform:'translate(' + (from.left + from.width/2 - to.left - to.width/2) + 'px,' + ((from.top + from.height/2 - to.top - to.height/2) || -10) + 'px)', opacity:0.35}, {transform:'translate(0,0)', opacity:1}], {duration:650, delay, easing:'cubic-bezier(.22,.7,.25,1)', fill:'backwards'});
+  }
+  const added = rows.length > oldCount;
+  if (token && (added || rows.at(-1).settled.length > oldSettled)) moveInto(token, origins[selected] || header.getBoundingClientRect(), 0);
+  latest.querySelectorAll('[data-trace-col]').forEach((el, i) => {
+    if (!added && oldValues[el.dataset.traceCol] === el.textContent) return;
+    if (el.classList.contains('trace-changed') && oldValues[el.dataset.traceCol] !== el.textContent) {
+      el.style.setProperty('--trace-pulse-delay', (180 + i*65) + 'ms');
+      el.classList.add('trace-blue-pulse');
+    }
+    moveInto(el, origins[el.dataset.traceCol] || document.getElementById('trace-head').children[0].children[i+2].getBoundingClientRect(), 180 + i*65);
+  });
+}
+
 function renderAll(animate=false) {
   distancePreviewPath = null;
   const before = transferState(steps[stepIndex-2]);
@@ -2328,6 +2497,7 @@ function renderAll(animate=false) {
   });
   renderGraph(animate);
   renderSidebar();
+  renderDijkstraTrace(animate);
   updateStatus();
   updateNextBtn();
   if (animate) {
@@ -2363,6 +2533,7 @@ function nodeClick(id) {
     renderGraph();
   }
   renderSidebar();
+  renderDijkstraTrace(false);
   renderLegend();
 }
 
@@ -2464,6 +2635,7 @@ function doReset() {
   updateSelPhase();
   renderGraph(false);
   renderSidebar();
+  renderDijkstraTrace(false);
   renderLegend();
 }
 
