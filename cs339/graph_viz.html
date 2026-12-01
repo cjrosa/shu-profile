@@ -155,8 +155,9 @@ body { font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', sans-serif; b
 .toggle-opt + .toggle-opt.active { border-left-color: #245f9e; }
 .subtab:hover:not(.active), .toggle-opt:hover:not(.active) { background: #dbe8f6; color: #174c82; }
 .subtab.active:hover, .toggle-opt.active:hover { background: #1c518b; color: #fff; }
-.tab { display: inline-flex; align-items: center; gap: 7px; }
-.tab-icon { width: 18px; height: 18px; flex-shrink: 0; pointer-events: none; }
+.tabs { gap: 4px; }
+.tab { display: inline-flex; align-items: center; gap: 5px; padding: 6px 10px; line-height: 1.25; border-radius: 6px 6px 0 0; }
+.tab-icon { width: 15px; height: 15px; flex-shrink: 0; pointer-events: none; }
 .status-panel { margin-top: 12px; padding: 7px 14px 7px 8px; background: #edf5ff; border: 1px solid #b8d3ef; border-left: 4px solid #3979b9; border-radius: 8px; }
 .status-panel h2 { margin: 0 0 5px; font-size: 12px; font-weight: 650; line-height: 1.4; color: #174d80; }
 .status-panel .status-bar { margin: 0; padding: 0; min-height: 0; border: 0; border-radius: 0; background: transparent; color: #254b6d; display: block; line-height: 1.5; }
@@ -1246,6 +1247,8 @@ function runDijkstra(graph, startId, directed, targetId) {
         snap(`Check ${u} → ${v}: ${dist[u]} + ${w} = ${candidate}; current distance ${current}.`, '', pickNext());
         if (candidate < dist[v]) {
           dist[v]=candidate;
+          // The previous route is no longer part of the best-known tree.
+          if (prev[v] !== undefined) es[ekey(prev[v],v)]='excluded';
           prev[v]=u;  // record best predecessor
           discovered.add(v);
           es[k]='tree';
@@ -1253,6 +1256,8 @@ function runDijkstra(graph, startId, directed, targetId) {
         } else {
           es[k]='rejected';
           snap(`Keep ${v} at ${current}: the route via ${u} costs ${candidate}.`, '', pickNext());
+          // Keep the rejection red for this step, then fade it.
+          es[k]='excluded';
         }
       }
     }
@@ -1728,17 +1733,19 @@ function renderGraph(animate) {
     const pulseClass = isPending ? ' class="edge-pulse"' : '';
     const dashAttr = state==='frontier' ? ' stroke-dasharray="6 3"'
                    : state==='pending' ? ' stroke-dasharray="5 4"'
-                   : state==='excluded' ? ' stroke-dasharray="3 4"' : '';
+                   : state==='excluded' && !onPath ? ' stroke-dasharray="3 4"' : '';
+    const mutedDijkstraEdge = activeTab==='dijk' && state==='excluded' && !onPath;
+    const labelOpacity = (haspath && !onPath) || mutedDijkstraEdge ? '0.3' : '1';
     const edgeHtml = `<path d="${route.d}" fill="none" stroke="${sc}"
-      stroke-width="${sw}" opacity="${state==='excluded' ? '0.35' : opacity}" ${markerAttr}${pulseClass}${dashAttr}/>`;
+      stroke-width="${sw}" opacity="${state==='excluded' && !onPath ? '0.35' : opacity}" ${markerAttr}${pulseClass}${dashAttr}/>`;
     html += edgeHtml;
 
     if (w !== undefined) {
       const [mx,my] = route.label;
       html += `<rect x="${(mx-8).toFixed(1)}" y="${(my-8).toFixed(1)}" width="16" height="15" rx="3"
-        fill="#fff" stroke="#dddbd2" stroke-width="0.5" opacity="${haspath&&!onPath?'0.3':'1'}"/>`;
+        fill="#fff" stroke="#dddbd2" stroke-width="0.5" opacity="${labelOpacity}"/>`;
       html += `<text x="${mx.toFixed(1)}" y="${(my+3).toFixed(1)}" text-anchor="middle"
-        font-size="10" fill="#555" font-family="-apple-system,sans-serif" opacity="${haspath&&!onPath?'0.3':'1'}">${w}</text>`;
+        font-size="10" fill="#555" font-family="-apple-system,sans-serif" opacity="${labelOpacity}">${w}</text>`;
     }
   });
 
