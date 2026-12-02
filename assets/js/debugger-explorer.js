@@ -85,7 +85,7 @@
     const current = phase === 'paused' && frame?.file === activeFile ? frame.line : 0;
     $('gutter').innerHTML = $('code').value.split('\n').map((_, i) => {
       const line = i + 1, bp = breakpoints.find(b => b.file === activeFile && b.line === line);
-      return `<button class="${bp?.enabled ? 'bp' : ''} ${bp?.condition ? 'conditional' : ''} ${line === current ? 'current' : ''}" data-line="${line}" aria-label="Toggle breakpoint on line ${line}" aria-pressed="${!!bp}" title="Line ${line}${bp?.condition ? ': ' + esc(bp.condition) : ''}">${line}</button>`;
+      return `<button class="${bp ? 'bp' : ''} ${bp && !bp.enabled ? 'bp-disabled' : ''} ${bp?.condition ? 'conditional' : ''} ${line === current ? 'current' : ''}" data-line="${line}" aria-label="Toggle breakpoint on line ${line}" aria-pressed="${!!bp}" title="Line ${line}${bp?.condition ? ': ' + esc(bp.condition) : ''}">${line}</button>`;
     }).join('');
     $('gutter').querySelectorAll('button').forEach(button => button.onclick = () => {
       const line = Number(button.dataset.line), index = breakpoints.findIndex(b => b.file === activeFile && b.line === line);
