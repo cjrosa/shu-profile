@@ -342,17 +342,17 @@
     }
     itemDragFrame = requestAnimationFrame(frame);
   }
-  document.addEventListener('pointermove', event => {
+  function updateItemDrag(event) {
     if (!itemDrag || event.pointerId !== itemDrag.id) return;
     itemDrag.event = event;
     itemDrag.moved ||= Math.hypot(event.clientX-itemDrag.x,event.clientY-itemDrag.y)>4;
-  }, true);
+  }
   for (const type of ['pointerup','pointercancel','lostpointercapture']) document.addEventListener(type,event=>{
     if(itemDrag?.id===event.pointerId)stopItemDrag();
   },true);
   window.addEventListener('blur',stopItemDrag);
   document.addEventListener('keydown',event=>{if(event.key==='Escape')stopItemDrag();},true);
-  window.NetworkExplorerViewport={fit,beginItemDrag,stopItemDrag,snapshot:()=>({...camera}),restore:state=>{if(!state)return;cancelLocate();Object.assign(camera,state);update();refreshOverview();}};
+  window.NetworkExplorerViewport={fit,beginItemDrag,updateItemDrag,stopItemDrag,snapshot:()=>({...camera}),restore:state=>{if(!state)return;cancelLocate();Object.assign(camera,state);update();refreshOverview();}};
   overview.addEventListener('pointerdown', event => {
     if (event.button !== 0) return;
     event.preventDefault();

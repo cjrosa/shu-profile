@@ -6199,6 +6199,7 @@
   );
   function moveDraggedApplication(e) {
       if (!appGesture) return;
+      window.NetworkExplorerViewport?.updateItemDrag(e);
       e.stopImmediatePropagation();
       const p = point(e),
         a = applications().find((a) => a.id === appGesture.id);
@@ -6490,6 +6491,7 @@
       return;
     }
     if (!drag) return;
+    window.NetworkExplorerViewport?.updateItemDrag(e);
     const d = net.device(drag.id),
       p = point(e);
     // Panning and zooming can expose negative or larger world coordinates.
