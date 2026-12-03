@@ -3901,6 +3901,15 @@
         details.append(status, cli);
         tile.after(details);
         refreshDhcp();
+      } else if (d.type === "host" && d.ip) {
+        const port = $("inspector").querySelector("[data-port]");
+        port.parentElement.classList.add("host-dhcp-ports");
+        const status = document.createElement("div");
+        status.className = "port-static-status";
+        status.setAttribute("aria-label", "Port static IP address");
+        status.innerHTML = '<strong>Static IP</strong><code>' +
+          esc(d.ip) + '/' + esc(d.prefix) + '</code>';
+        port.after(status);
       }
     } else if (l) {
       const a = net.device(l.a),
@@ -6183,13 +6192,12 @@
         };
       }
       svg.setPointerCapture(e.pointerId);
+      if (!appGesture.anchor) window.NetworkExplorerViewport?.beginItemDrag(e, moveDraggedApplication);
       render();
     },
     true,
   );
-  svg.addEventListener(
-    "pointermove",
-    (e) => {
+  function moveDraggedApplication(e) {
       if (!appGesture) return;
       e.stopImmediatePropagation();
       const p = point(e),
@@ -6211,26 +6219,9 @@
       if (net.queue.length || staged) return;
       appGesture.moved ||=
         Math.hypot(p.x - appGesture.x, p.y - appGesture.y) > 4;
-      const x = Math.max(
-          45,
-          Math.min(
-            Math.max(
-              855,
-              svg.viewBox.baseVal.x + svg.viewBox.baseVal.width - 45,
-            ),
-            p.x - appGesture.dx,
-          ),
-        ),
-        y = Math.max(
-          35,
-          Math.min(
-            Math.max(
-              510,
-              svg.viewBox.baseVal.y + svg.viewBox.baseVal.height - 50,
-            ),
-            p.y - appGesture.dy,
-          ),
-        ),
+      // Canvas coordinates remain valid beyond the initial viewBox.
+      const x = p.x - appGesture.dx,
+        y = p.y - appGesture.dy,
         d = net.device(a.host);
       if (d) d[appOffsetKey(a.type)] = { x: x - d.x, y: y - d.y };
       else
@@ -6239,9 +6230,8 @@
           { x, y },
         );
       drawApplications();
-    },
-    true,
-  );
+  }
+  svg.addEventListener("pointermove", moveDraggedApplication, true);
   svg.addEventListener(
     "pointerup",
     (e) => {
@@ -6491,9 +6481,10 @@
     };
     selected = d.id;
     svg.setPointerCapture(e.pointerId);
+    window.NetworkExplorerViewport?.beginItemDrag(e, moveDraggedDevice);
     render();
   });
-  svg.addEventListener("pointermove", (e) => {
+  function moveDraggedDevice(e) {
     if (endpoint) {
       previewCable(point(e));
       return;
@@ -6501,20 +6492,9 @@
     if (!drag) return;
     const d = net.device(drag.id),
       p = point(e);
-    const nextX = Math.max(
-      55,
-      Math.min(
-        Math.max(845, svg.viewBox.baseVal.x + svg.viewBox.baseVal.width - 55),
-        p.x - drag.dx,
-      ),
-    );
-    const nextY = Math.max(
-      55,
-      Math.min(
-        Math.max(470, svg.viewBox.baseVal.y + svg.viewBox.baseVal.height - 90),
-        p.y - drag.dy,
-      ),
-    );
+    // Panning and zooming can expose negative or larger world coordinates.
+    const nextX = p.x - drag.dx;
+    const nextY = p.y - drag.dy;
     moveDeviceVisual(d, nextX, nextY);
     drag.target =
       net.devices.find(
@@ -6528,7 +6508,8 @@
       $("devices")
         .querySelector('[data-device="' + drag.target + '"]')
         ?.classList.add("connection-drop-target");
-  });
+  }
+  svg.addEventListener("pointermove", moveDraggedDevice);
   svg.addEventListener("pointerup", (e) => {
     const dropped = drag;
     drag = null;

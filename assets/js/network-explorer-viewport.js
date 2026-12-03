@@ -28,6 +28,7 @@
   let moving = null;
   const camera = { x: 0, y: 0, zoom: 1 };
   let pan = null;
+  let itemDrag = null, itemDragFrame = null;
   const clamp = (value, min, max) => Math.max(min, Math.min(max, value));
 
   function anchorCollapsedPanel() {
@@ -95,9 +96,11 @@
     const width = 900 / camera.zoom;
     const height = 560 / camera.zoom;
 
-    const bounds = navigationBounds();
-    camera.x = clamp(camera.x, bounds.x, bounds.x + bounds.width - width);
-    camera.y = clamp(camera.y, bounds.y, bounds.y + bounds.height - height);
+    if (!itemDrag) {
+      const bounds = navigationBounds();
+      camera.x = clamp(camera.x, bounds.x, bounds.x + bounds.width - width);
+      camera.y = clamp(camera.y, bounds.y, bounds.y + bounds.height - height);
+    }
     // Extend the dot field through the full visible SVG, including aspect-ratio gutters.
     const grid=canvas.querySelector('rect[fill="url(#grid)"]');
     if(grid){const aspect=canvas.clientWidth&&canvas.clientHeight?canvas.clientWidth/canvas.clientHeight:width/height,visibleWidth=Math.max(width,height*aspect),visibleHeight=Math.max(height,width/aspect);for(const [key,value] of Object.entries({x:camera.x-(visibleWidth-width)/2,y:camera.y-(visibleHeight-height)/2,width:visibleWidth,height:visibleHeight}))grid.setAttribute(key,value);}
@@ -310,7 +313,46 @@
   get('zoom-slider').min='10';
   get('zoom-reset').onclick=fit;
   get('zoom-reset').title='Fit network';get('zoom-reset').setAttribute('aria-label','Fit network');
-  window.NetworkExplorerViewport={fit,snapshot:()=>({...camera}),restore:state=>{if(!state)return;cancelLocate();Object.assign(camera,state);update();refreshOverview();}};
+  // Keep the grabbed point under the pointer as the camera reveals more canvas.
+  function stopItemDrag() {
+    itemDrag = null;
+    cancelAnimationFrame(itemDragFrame);
+    itemDragFrame = null;
+  }
+  function beginItemDrag(event, move) {
+    stopItemDrag();
+    cancelLocate();
+    itemDrag = {id:event.pointerId, event, move, x:event.clientX, y:event.clientY, moved:false, time:performance.now()};
+    function frame(time) {
+      if (!itemDrag) return;
+      const drag = itemDrag, e = drag.event, bounds = canvas.getBoundingClientRect();
+      const elapsed = Math.min(40, time - drag.time) / 1000;
+      drag.time = time;
+      const edge = Math.min(48, bounds.width / 4, bounds.height / 4);
+      const velocity = (p, min, max) => p < min + edge ? -clamp((min + edge - p) / edge, 0, 1) : p > max - edge ? clamp((p - max + edge) / edge, 0, 1) : 0;
+      const vx = velocity(e.clientX, bounds.left, bounds.right), vy = velocity(e.clientY, bounds.top, bounds.bottom);
+      if (drag.moved && (vx || vy)) {
+        const scale = canvas.getScreenCTM().a;
+        camera.x += vx * 360 * elapsed / scale;
+        camera.y += vy * 360 * elapsed / scale;
+        update();
+        drag.move(e);
+      }
+      if (itemDrag) itemDragFrame = requestAnimationFrame(frame);
+    }
+    itemDragFrame = requestAnimationFrame(frame);
+  }
+  document.addEventListener('pointermove', event => {
+    if (!itemDrag || event.pointerId !== itemDrag.id) return;
+    itemDrag.event = event;
+    itemDrag.moved ||= Math.hypot(event.clientX-itemDrag.x,event.clientY-itemDrag.y)>4;
+  }, true);
+  for (const type of ['pointerup','pointercancel','lostpointercapture']) document.addEventListener(type,event=>{
+    if(itemDrag?.id===event.pointerId)stopItemDrag();
+  },true);
+  window.addEventListener('blur',stopItemDrag);
+  document.addEventListener('keydown',event=>{if(event.key==='Escape')stopItemDrag();},true);
+  window.NetworkExplorerViewport={fit,beginItemDrag,stopItemDrag,snapshot:()=>({...camera}),restore:state=>{if(!state)return;cancelLocate();Object.assign(camera,state);update();refreshOverview();}};
   overview.addEventListener('pointerdown', event => {
     if (event.button !== 0) return;
     event.preventDefault();
@@ -344,7 +386,8 @@
     camera.y += direction[1] * 45 / camera.zoom;
     update();
   });
-  const observer = new MutationObserver(() => { update(); refreshOverview(); });
+  // Topology edits must not recenter the camera underneath an active pointer.
+  const observer = new MutationObserver(() => { refreshOverview(); });
   observer.observe(get('devices'), {childList: true});
   observer.observe(get('links'), {childList: true});
   if(get('applications'))observer.observe(get('applications'), {childList:true});
