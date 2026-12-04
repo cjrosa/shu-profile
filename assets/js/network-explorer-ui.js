@@ -4219,6 +4219,7 @@
       if (control?.id) { $(control.id)?.click(); if (key === "troubleshooting") syncExternal(); }
     });
     host.addEventListener("keydown", (e) => {
+      if (e.target.matches('[data-watch-perspective]')) { watchPerspectiveKeys(e); return; }
       if (operationReplay && !['operations','events'].includes(key)) {e.preventDefault();return;}
       if (
         e.target.closest("[data-capture-id]") &&
@@ -5535,6 +5536,48 @@
       !!net.device(r.device)?.[appWatchKey(type)]
     );
   }
+  function buildWatchPerspectives(d, r) {
+    const body = $('examine-body'), evidence = document.createElement('div');
+    evidence.innerHTML = body.innerHTML;
+    const keys = NetworkExplorerWatch.options(d).filter(key => !Array.isArray(d.watchDecisions) || d.watchDecisions.includes(key));
+    const relevant = NetworkExplorerWatch.categories(d, r);
+    const first = keys.find(key => relevant.includes(key)) || keys[0];
+    const short = {arp:'ARP',routing:'Routing / OSPF',switching:'Switching',nat:'NAT / PAT',firewall:'Firewall',icmp:'ICMP',tcp:'TCP',udp:'UDP / DNS / DHCP',other:'Other'};
+    const tabPaths = {
+      arp:'M10 17a7 7 0 1 1 7-7M15 15l6 6M7 10h6M10 7v6',
+      routing:'M4 20V4h7m-3-3 3 3-3 3M4 12h15m-3-3 3 3-3 3',
+      switching:'M3 7h18m-4-4 4 4-4 4M21 17H3m4-4-4 4 4 4',
+      nat:'M3 6h7v5H3ZM14 13h7v5h-7ZM10 8h8l-2-2m2 2-2 2M14 16H6l2-2m-2 2 2 2',
+      firewall:'M12 2 21 6v6c0 5-9 10-9 10S3 17 3 12V6ZM8 12l3 3 5-6',
+      icmp:'M2 12h4l3-7 5 14 3-7h5',
+      tcp:'M3 6h18m-3-3 3 3-3 3M21 12H3m3-3-3 3 3 3M3 18h18m-3-3 3 3-3 3',
+      udp:'M3 6h14v12H3ZM17 12h5m-3-3 3 3-3 3',
+      other:'M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4'
+    };
+    const tabLabel = key => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + tabPaths[key] + '"/></svg><span>' + esc(short[key]) + '</span>';
+    const purpose = {arp:'Resolve the next-hop link-layer address and inspect neighbor-table changes.',routing:'Compare routes and the selected next hop, including OSPF state when applicable.',switching:'Inspect MAC learning and the forwarding decision.',nat:'Compare addresses and ports before and after translation.',firewall:'Inspect the matched policy, action, and connection state.',icmp:'Follow the echo request, reply, or delivery failure.',tcp:'Inspect TCP flags, sequence information, and transport behavior.',udp:'Follow UDP delivery, DNS resolution, or DHCP address assignment.',other:'Inspect the device decision and its supporting evidence.'};
+    const take = selector => [...evidence.querySelectorAll(selector)].map(el => el.outerHTML).join('');
+    const selectors = {arp:'.frame-comparison,.frame-schematic-note,.watch-table-evidence,.decision',routing:'.watch-routing-evidence,.watch-ospf-evidence,.decision',switching:'.frame-comparison,.watch-table-evidence,.decision',nat:'.nat-evidence,.decision',firewall:'.firewall-examine,.decision',icmp:'.frame-comparison,.frame-schematic-note,.decision',tcp:'.frame-comparison,.frame-schematic-note,.decision',udp:'.frame-comparison,.frame-schematic-note,.decision',other:'.frame-comparison,.watch-table-evidence,.decision'};
+    body.innerHTML = '<div class="watch-perspective-tabs" role="tablist" aria-label="Watch perspectives">' + keys.map(key => '<button type="button" role="tab" id="watch-tab-' + key + '" data-watch-perspective="' + key + '" aria-controls="watch-perspective-' + key + '" aria-selected="' + (key === first) + '" tabindex="' + (key === first ? '0' : '-1') + '">' + tabLabel(key) + '</button>').join('') + '</div>' + keys.map(key => '<div role="tabpanel" id="watch-perspective-' + key + '" aria-labelledby="watch-tab-' + key + '" tabindex="0"' + (key === first ? '' : ' hidden') + '><p class="watch-perspective-purpose">' + esc(purpose[key]) + '</p>' + (relevant.includes(key) ? take(selectors[key]) : '<p class="hint">This category is enabled, but no ' + esc(short[key]) + ' decision occurred in this event.</p>') + '</div>').join('');
+    body.querySelectorAll('[data-watch-perspective]').forEach(button => {
+      button.onkeydown = watchPerspectiveKeys;
+      button.onclick = () => {
+        body.querySelectorAll('[role="tab"]').forEach(tab => {const active = tab === button; tab.setAttribute('aria-selected', String(active)); tab.tabIndex = active ? 0 : -1;});
+        body.querySelectorAll('[role="tabpanel"]').forEach(panel => {panel.hidden = panel.id !== button.getAttribute('aria-controls');});
+        if (externalPanels.has('examine')) syncExternal();
+      };
+    });
+  }
+  function watchPerspectiveKeys(event) {
+    if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
+    const tabs = [...event.target.closest('[role="tablist"]').querySelectorAll('[role="tab"]')];
+    const index = tabs.indexOf(event.target);
+    const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
+    event.preventDefault();
+    const id = tabs[next].id;
+    tabs[next].click();
+    event.target.ownerDocument.getElementById(id)?.focus();
+  }
   function examine() {
     const { report: r } = staged,
       d = net.device(r.device);
@@ -5592,14 +5635,14 @@
           : "") +
         (r.firewall ? '<section class="firewall-examine ' + r.firewall.action + '"><h3>Firewall: ' + r.firewall.action.toUpperCase() + '</h3><p>' + esc(NetworkExplorerFirewall.describe(r.firewall)) + '</p><p>Rule: ' + esc(r.firewall.rule) + (r.firewall.state ? ' &middot; State: ' + esc(r.firewall.state) : '') + '</p></section>' : "") +
         (r.routingTable
-          ? "<h3>Routing decision</h3>" +
-            routeRows(d, r.routingTable, r.selectedRoute)
+          ? '<div class="watch-routing-evidence"><h3>Routing decision</h3>' +
+            routeRows(d, r.routingTable, r.selectedRoute) + '</div>'
           : "") +
-        NetworkExplorerOSPFUI.snapshot(r,esc) +
-        (r.ospf ? "" : "<h3>Table before this decision</h3>" + table(visibleTable(r.before, d), d.type)) +
+        '<div class="watch-ospf-evidence">' + NetworkExplorerOSPFUI.snapshot(r,esc) + '</div>' +
+        (r.ospf ? "" : '<div class="watch-table-evidence"><h3>Table before this decision</h3>' + table(visibleTable(r.before, d), d.type) + '</div>') +
         '<div class="decision">' +
         r.notes.map((n) => "<p>" + esc(n) + "</p>").join("") +
-        "</div>" + (r.ospf ? "" : "<h3>Table after this decision</h3>" + table(visibleTable(r.after, d), d.type, r.clock)) +
+        "</div>" + (r.ospf ? "" : '<div class="watch-table-evidence"><h3>Table after this decision</h3>' + table(visibleTable(r.after, d), d.type, r.clock) + '</div>') +
         (r.outputs.length
           ? "<p><strong>Send through:</strong> " +
             r.outputs
@@ -5607,6 +5650,7 @@
               .join(", ") +
             "</p>"
           : "");
+    if (!appWatch && !watchApp) buildWatchPerspectives(d, r);
     setSimulationStatus({ active: true, paused: true, examining: true });
     if (externalPanels.has("examine")) {
       syncExternal();
