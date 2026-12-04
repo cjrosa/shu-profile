@@ -3,6 +3,14 @@
   'use strict';
   const key = 'network-explorer.settings.onlyUsedResources';
   let onlyUsedResources = false;
+  let snapToGrid = false;
+  try { snapToGrid = localStorage.getItem('network-explorer.settings.snapToGrid') === 'true'; } catch (_) {}
+  function setSnapToGrid(enabled) {
+    snapToGrid = !!enabled;
+    let saved = true;
+    try { localStorage.setItem('network-explorer.settings.snapToGrid', String(snapToGrid)); } catch (_) { saved = false; }
+    document.dispatchEvent(new CustomEvent('network-settings-change', {detail:{name:'snapToGrid',saved}}));
+  }
   const statusBarCategories = { devices: true, applications: true, security: true, notes: true };
   try {
     const saved = JSON.parse(localStorage.getItem('network-explorer.settings.statusBarCategories'));
@@ -20,6 +28,14 @@
     } catch (_) {}
   }
   window.NetworkExplorerSettings = { get onlyUsedResources() { return onlyUsedResources; },
+    get snapToGrid() { return snapToGrid; }, setSnapToGrid,
+    snapCoordinate(value) {
+      if (!snapToGrid) return value;
+      const grid = document.getElementById('grid');
+      const spacing = Number(grid?.getAttribute('width')) || 25;
+      const origin = Number(grid?.querySelector('circle')?.getAttribute('cx')) || 0;
+      return origin + Math.round((value - origin) / spacing) * spacing;
+    },
     get statusBarCategories() { return { ...statusBarCategories }; },
     get animationSpeed() { return preferences.animationSpeed; },
     get viewportState() { return preferences.viewportState; }, get viewportLocation() { return preferences.viewportLocation; } };
@@ -34,6 +50,17 @@
     dialog.querySelector('.settings-content > h3').textContent = 'Settings';
     dialog.querySelector('nav').insertAdjacentHTML('beforeend', '<button type="button">Viewport</button><button type="button">Animation</button>');
     dialog.querySelector('.settings-row').dataset.category = 'Status Bar';
+    dialog.querySelector('nav').insertAdjacentHTML('beforeend', '<button type="button">Canvas</button>');
+    dialog.querySelector('.settings-empty').insertAdjacentHTML('beforebegin', '<section class="settings-row" data-category="Canvas"><h4><label for="settings-snap-to-grid">Canvas: Snap to grid</label></h4><label><input id="settings-snap-to-grid" type="checkbox"><span>Align devices, application icons, and notes to the canvas dots when placing or dragging them. Existing items stay where they are until moved.</span></label></section>');
+    const snapInput = dialog.querySelector('#settings-snap-to-grid');
+    const syncSnap = () => { snapInput.checked = snapToGrid; };
+    snapInput.onchange = () => setSnapToGrid(snapInput.checked);
+    document.addEventListener('network-settings-change', event => {
+      if (event.detail?.name !== 'snapToGrid') return;
+      syncSnap();
+      dialog.querySelector('.settings-save-status').textContent = event.detail.saved ? '' : 'Applied for this session. Browser storage is unavailable.';
+    });
+    syncSnap();
     const categoryRow = document.createElement('section');
     categoryRow.className = 'settings-row'; categoryRow.dataset.category = 'Status Bar';
     categoryRow.innerHTML = '<h4 id="status-categories-title">Resources: Include Types</h4><p>Choose which resource groups appear in the status bar. Show Only Used also applies to these groups.</p><div class="settings-resource-categories" role="group" aria-labelledby="status-categories-title"></div>';

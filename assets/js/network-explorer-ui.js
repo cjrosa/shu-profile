@@ -4314,6 +4314,7 @@
     };
   }
   function createNote(x, y, target = null) {
+    x = snapCoordinate(x); y = snapCoordinate(y);
     if (net.notes.length >= 100) {
       say("Maximum 100 notes.");
       return;
@@ -6093,6 +6094,7 @@
   };
   $("cancel-connect").onclick = cancelConnect;
   const svg = $("canvas");
+  function snapCoordinate(value) { return window.NetworkExplorerSettings?.snapCoordinate(value) ?? value; }
   function point(e) {
     const p = svg.createSVGPoint();
     p.x = e.clientX;
@@ -6193,11 +6195,11 @@
             }
           }
         }
-        addedDevice=net.add(pending.type,p.x,p.y);selected=addedDevice.id;
+        addedDevice=net.add(pending.type,snapCoordinate(p.x),snapCoordinate(p.y));selected=addedDevice.id;
       }
       else if(pending.kind==='note'){createNote(p.x,p.y);return;}
       else {
-        const a=net.addApplication(p.x,p.y,pending.type);selected=a.id;
+        const a=net.addApplication(snapCoordinate(p.x),snapCoordinate(p.y),pending.type);selected=a.id;
         if(target.host){net.installApplication(a.id,target.host);net.device(target.host)[appOffsetKey(pending.type)]={...appDefaultOffset(pending.type)};selected=pending.type+':'+target.host;}
       }
       finishPlacement();openInspector();
@@ -6271,8 +6273,8 @@
       appGesture.moved ||=
         Math.hypot(p.x - appGesture.x, p.y - appGesture.y) > 4;
       // Canvas coordinates remain valid beyond the initial viewBox.
-      const x = p.x - appGesture.dx,
-        y = p.y - appGesture.dy,
+      const x = snapCoordinate(p.x - appGesture.dx),
+        y = snapCoordinate(p.y - appGesture.dy),
         d = net.device(a.host);
       if (d) d[appOffsetKey(a.type)] = { x: x - d.x, y: y - d.y };
       else
@@ -6545,8 +6547,8 @@
     const d = net.device(drag.id),
       p = point(e);
     // Panning and zooming can expose negative or larger world coordinates.
-    const nextX = p.x - drag.dx;
-    const nextY = p.y - drag.dy;
+    const nextX = snapCoordinate(p.x - drag.dx);
+    const nextY = snapCoordinate(p.y - drag.dy);
     moveDeviceVisual(d, nextX, nextY);
     drag.target =
       net.devices.find(
@@ -8982,7 +8984,7 @@
             const d = net.device(host);
             if (host && (d?.type !== "host" || d[appKey(pending.type)]))
               throw Error("Choose a host without this application installed.");
-            const a = net.addApplication(p.x, p.y, pending.type);
+            const a = net.addApplication(snapCoordinate(p.x), snapCoordinate(p.y), pending.type);
             selected = a.id;
             if (host) {
               net.installApplication(a.id, host);
@@ -8991,7 +8993,7 @@
               };
               selected = pending.type + ":" + host;
             }
-          } else selected = net.add(pending.type, p.x, p.y).id;
+          } else selected = net.add(pending.type, snapCoordinate(p.x), snapCoordinate(p.y)).id;
           finishPlacement();
           openInspector();
         });
@@ -9023,8 +9025,8 @@
       p = point(e),
       dx = p.x - noteDrag.start.x,
       dy = p.y - noteDrag.start.y;
-    n.x = noteDrag.x + dx;
-    n.y = noteDrag.y + dy;
+    n.x = snapCoordinate(noteDrag.x + dx);
+    n.y = snapCoordinate(noteDrag.y + dy);
     drawNotes();
   });
   for (const type of ["pointerup", "pointercancel"])
