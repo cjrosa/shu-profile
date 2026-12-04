@@ -1049,9 +1049,7 @@
             q.y +
             ')" tabindex="0" role="button" aria-label="' +
             esc(d.name + " " + side + " connection anchor") +
-            '"><title>' +
-            esc(d.name + " / " + side + " - shared connection anchor") +
-            '</title><circle class="port-hit" r="10" fill="transparent"/><circle class="port-dot" r="5"/></g>'
+            '"><circle class="port-hit" r="10" fill="transparent"/><circle class="port-dot" r="5"/></g>'
           );
         }),
       )
@@ -1513,6 +1511,109 @@
     });
     document.addEventListener("scroll", hide, true);
   }
+  function installPortTooltip() {
+    const tip = document.createElement('div');
+    tip.id = 'port-details-tooltip'; tip.setAttribute('role', 'tooltip'); tip.hidden = true;
+    document.body.append(tip);
+    let owner = null, showTimer, hideTimer, refreshTimer;
+    const pressed = new Set();
+    const interacting = () => pressed.size || connecting || endpoint || pendingCable || drag || appGesture || cableGesture || placing;
+    function clearAssociation() {
+      svg.querySelectorAll('.port-details-associated').forEach(node => node.classList.remove('port-details-associated'));
+    }
+    function associate(link, id) {
+      const local = link.a === id, port = local ? link.ap : link.bp, side = local ? link.aAnchor : link.bAnchor;
+      svg.querySelectorAll('[data-anchor-device],[data-port-details]').forEach(node => {
+        if (node.dataset.anchorDevice === id && node.dataset.anchorPort === side || node.dataset.portDetails === id + ':' + port)
+          node.classList.add('port-details-associated');
+      });
+    }
+    function hide() {
+      clearTimeout(showTimer); clearTimeout(hideTimer); clearInterval(refreshTimer);
+      clearAssociation();
+      if (owner) {
+        const ids = (owner.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id && id !== tip.id);
+        if (ids.length) owner.setAttribute('aria-describedby', ids.join(' '));
+        else owner.removeAttribute('aria-describedby');
+      }
+      owner = null; tip.hidden = true;
+    }
+    function renderDetails() {
+      if (!owner?.isConnected || interacting()) { hide(); return false; }
+      const [id, pid] = (owner.dataset.portDetails || '').split(':');
+      const anchorId = owner.dataset.anchorDevice;
+      const links = net.links.filter(l => anchorId ?
+        l.a === anchorId && l.aAnchor === owner.dataset.anchorPort || l.b === anchorId && l.bAnchor === owner.dataset.anchorPort :
+        id ? l.a === id && l.ap === pid || l.b === id && l.bp === pid : l.id === owner.dataset.link);
+      if (!links.length) { hide(); return false; }
+      clearAssociation();
+      if (anchorId && links.length > 1) {
+        owner.classList.add('port-details-associated');
+        tip.innerHTML = '<strong>Shared connection anchor</strong><p>Hover a cable’s port label to see that port’s details.</p>';
+        return true;
+      }
+      tip.innerHTML =
+        links.map(link => {
+          const first = id || anchorId || link.a, second = link.a === first ? link.b : link.a;
+          associate(link, first);
+          if (window.NetworkExplorerSettings?.showPeer) associate(link, second);
+          return '<section class="port-connection-details">' + endpointDetails(link, first, 'Source / local') +
+            (window.NetworkExplorerSettings?.showPeer ? endpointDetails(link, second, 'Connected peer') : '') + '</section>';
+        }).join('');
+      return true;
+    }
+    function endpointDetails(link, id, caption) {
+      const d = net.device(id), p = d.ports.find(p => p.id === (link.a === id ? link.ap : link.bp));
+      const peer = net.device(link.a === id ? link.b : link.a), other = peer?.ports.find(p => p.id === (link.a === id ? link.bp : link.ap));
+      const client = [d, peer].find(d => d?.wifi), wifi = link.medium === 'wifi';
+      const active = link.enabled && p.enabled && other?.enabled && (!wifi || net.wifiStatus(client?.id) === 'Associated');
+      const ip = d.type === 'host' ? d.ip : p.ip, prefix = d.type === 'host' ? d.prefix : p.prefix;
+      const rows = [['Port', p.enabled ? 'Enabled' : 'Disabled'], ['Link', active ? 'Up' : 'Down'],
+        ['Connection', link.enabled ? 'Enabled' : 'Disabled'], ['Medium', wifi ? 'Wi-Fi' : 'Ethernet'],
+        ['IPv4', ip ? ip + (prefix == null ? '' : '/' + prefix) : d.type === 'switch' || d.firewallMode === 'transparent' ? 'Not applicable (Layer 2)' : 'Not configured'],
+        ['MAC', p.mac || 'Not assigned']];
+      if (d.type === 'host') rows.push(['Address mode', d.addressMode === 'dhcp' ? 'DHCP' : 'Static']);
+      if (d.type === 'switch') rows.push(['VLAN mode', p.mode === 'trunk' ? 'Trunk' : 'Access'],
+        ...(p.mode === 'trunk' ? [['Native VLAN', p.nativeVlan], ['Allowed VLANs', (p.allowedVlans || []).join(', ')]] : [['VLAN', p.accessVlan]]));
+      if (wifi) rows.push(['Wi-Fi status', net.wifiStatus(client?.id)]);
+      return '<div class="port-endpoint-details"><small>' + esc(caption) + '</small><strong>' + esc(d.name + ' / ' + p.name) + '</strong><dl>' + rows.map(([label,value]) =>
+        '<dt>' + esc(label) + '</dt><dd' + (['IPv4','MAC'].includes(label) ? ' class="port-address"' : '') + '>' + esc(String(value ?? 'Not configured')) + '</dd>').join('') + '</dl></div>';
+    }
+    function schedule(e) {
+      if (interacting() || e.buttons) { hide(); return; }
+      if (tip.contains(e.target)) { clearTimeout(hideTimer); return; }
+      const target = e.target.closest('[data-port-details],#canvas [data-anchor-device],#links [data-link]');
+      if (!target) return;
+      if (owner === target) { clearTimeout(hideTimer); return; }
+      hide(); owner = target;
+      showTimer = setTimeout(() => {
+        if (!renderDetails()) return;
+        owner.setAttribute('aria-describedby', ((owner.getAttribute('aria-describedby') || '') + ' ' + tip.id).trim());
+        tip.hidden = false;
+        const r = owner.getBoundingClientRect();
+        tip.style.left = Math.max(8, Math.min(r.right + 12, innerWidth - tip.offsetWidth - 8)) + 'px';
+        tip.style.top = Math.max(8, Math.min(r.top, innerHeight - tip.offsetHeight - 8)) + 'px';
+        refreshTimer = setInterval(renderDetails, 400);
+      }, 700);
+    }
+    const leave = e => {
+      if (owner?.contains(e.relatedTarget) || tip.contains(e.relatedTarget)) return;
+      clearTimeout(showTimer); clearTimeout(hideTimer); hideTimer = setTimeout(hide, 180);
+    };
+    document.addEventListener('pointerover', schedule);
+    document.addEventListener('focusin', schedule);
+    document.addEventListener('pointerout', e => { if (owner?.contains(e.target)) leave(e); });
+    document.addEventListener('focusout', e => { if (owner?.contains(e.target)) leave(e); });
+    tip.addEventListener('pointerenter', () => clearTimeout(hideTimer));
+    tip.addEventListener('pointerleave', leave);
+    document.addEventListener('pointerdown', e => { pressed.add(e.pointerId); hide(); }, true);
+    for (const type of ['pointerup','pointercancel','lostpointercapture']) document.addEventListener(type, e => pressed.delete(e.pointerId), true);
+    document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
+    document.addEventListener('scroll', e => { if (!tip.contains(e.target)) hide(); }, true);
+    document.addEventListener('wheel', e => { if (!tip.contains(e.target)) hide(); }, true);
+    window.addEventListener('blur', () => { pressed.clear(); hide(); });
+    window.addEventListener('resize', hide);
+  }
   function refreshSubnetPicker(groups) {
     const button = $("subnet-highlight"),
       list = $("subnet-options");
@@ -1646,6 +1747,13 @@
       const labels = document.createElementNS("http://www.w3.org/2000/svg", "g");
       labels.classList.add("wire");
       labels.dataset.link = wire.dataset.link;
+      const link = net.links.find(l => l.id === wire.dataset.link);
+      wire.querySelectorAll('text').forEach((label, index) => {
+        const deviceId = index === 0 ? link.a : link.b, portId = index === 0 ? link.ap : link.bp;
+        label.dataset.portDetails = deviceId + ':' + portId;
+        label.setAttribute('tabindex', '0');
+        label.setAttribute('aria-label', net.device(deviceId).name + ' / ' + label.textContent + ' port details');
+      });
       labels.append(...wire.querySelectorAll("text"));
       cableLabels.append(labels);
     });
@@ -3220,9 +3328,9 @@
       esc(r.name || "") +
       '" required></label><label>IPv4 address<input name="address" placeholder="192.168.1.20" value="' +
       esc(r.address || "") +
-      '" required></label><label>TTL (seconds)<input name="ttl" type="number" min="1" max="86400" value="' +
+      '" required></label><div class="dns-record-footer"><label>TTL (seconds)<input name="ttl" type="number" min="1" max="86400" value="' +
       (r.ttl ?? 120) +
-      '" required></label><div class="dhcp-pool-actions"><button type="submit" class="section-expand" aria-label="Save DNS record" title="Save DNS record"><svg viewBox="0 0 24 24"><path d="m5 12 4 4L19 6"/></svg></button>' +
+      '" required></label><div class="dhcp-pool-actions dns-record-actions"><button type="submit" class="section-expand" aria-label="Save DNS record" title="Save DNS record"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h13l4 4v14H3V3h1ZM7 3v6h9V3M7 21v-8h10v8"/></svg></button>' +
       dhcpAction(
         "Cancel DNS changes",
         "M6 6l12 12M18 6 6 18",
@@ -3235,7 +3343,7 @@
             "data-dns-delete",
           )
         : "") +
-      "</div></form>"
+      "</div></div></form>"
     );
   }
   function bindDnsPanel(d) {
@@ -3414,7 +3522,7 @@
             esc(pool.end) +
             " /" +
             (pool.prefix ?? d.prefix) +
-            "</small></summary>" +
+            '</small><svg class="dhcp-pool-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary>' +
             dhcpPoolEditor({ ...pool, prefix: pool.prefix ?? d.prefix }, i) +
             "</details>",
         )
@@ -3458,9 +3566,6 @@
         }
       };
       const del = form.querySelector("[data-pool-delete]");
-      if (del) {
-        form.closest("details").querySelector("summary").append(del);
-      }
       if (del)
         del.onclick = (e) => {
           e.preventDefault();
@@ -9339,6 +9444,7 @@
   });
   window.NetworkExplorerIcons = { device: icon, os: osIcon };
   installSubnetTooltip();
+  installPortTooltip();
   const subnetButton = document.createElement("button"),
     subnetList = document.createElement("div");
   subnetButton.id = "subnet-highlight";

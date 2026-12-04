@@ -3,6 +3,8 @@
   'use strict';
   const key = 'network-explorer.settings.onlyUsedResources';
   let onlyUsedResources = false;
+  let showPeer = false;
+  try { showPeer = localStorage.getItem('network-explorer.settings.showPeer') === 'true'; } catch (_) {}
   let snapToGrid = false;
   try { snapToGrid = localStorage.getItem('network-explorer.settings.snapToGrid') === 'true'; } catch (_) {}
   function setSnapToGrid(enabled) {
@@ -28,6 +30,7 @@
     } catch (_) {}
   }
   window.NetworkExplorerSettings = { get onlyUsedResources() { return onlyUsedResources; },
+    get showPeer() { return showPeer; },
     get snapToGrid() { return snapToGrid; }, setSnapToGrid,
     snapCoordinate(value) {
       if (!snapToGrid) return value;
@@ -53,6 +56,19 @@
     dialog.querySelector('nav').insertAdjacentHTML('beforeend', '<button type="button">Canvas</button>');
     dialog.querySelector('.settings-empty').insertAdjacentHTML('beforebegin', '<section class="settings-row" data-category="Canvas"><h4><label for="settings-snap-to-grid">Canvas: Snap to grid</label></h4><label><input id="settings-snap-to-grid" type="checkbox"><span>Align devices, application icons, and notes to the canvas dots when placing or dragging them. Existing items stay where they are until moved.</span></label></section>');
     const snapInput = dialog.querySelector('#settings-snap-to-grid');
+    dialog.querySelector('.settings-empty').insertAdjacentHTML('beforebegin', '<section class="settings-row" data-category="Canvas"><h4 id="settings-show-peer-title">Port details: Show peer</h4><label class="certificate-toggle"><input id="settings-show-peer" type="checkbox" role="switch" aria-labelledby="settings-show-peer-title"><span class="certificate-switch" aria-hidden="true"></span><span>Include the connected peer’s port details in hover overlays.</span></label></section>');
+    const peerInput = dialog.querySelector('#settings-show-peer');
+    peerInput.checked = showPeer;
+    peerInput.onchange = () => {
+      showPeer = peerInput.checked;
+      try {
+        localStorage.setItem('network-explorer.settings.showPeer', String(showPeer));
+        dialog.querySelector('.settings-save-status').textContent = '';
+      } catch (_) {
+        dialog.querySelector('.settings-save-status').textContent = 'Applied for this session. Browser storage is unavailable.';
+      }
+      document.dispatchEvent(new CustomEvent('network-settings-change', {detail:{name:'showPeer'}}));
+    };
     const syncSnap = () => { snapInput.checked = snapToGrid; };
     snapInput.onchange = () => setSnapToGrid(snapInput.checked);
     document.addEventListener('network-settings-change', event => {

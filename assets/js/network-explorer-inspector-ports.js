@@ -54,8 +54,7 @@ window.NetworkExplorerInspectorPorts = {
               p.enabled +
               '" aria-label="' +
               esc(description) +
-              '" title="' +
-              esc(description) +
+              (link ? '" data-port-details="' + esc(d.id + ':' + p.id) : '" title="' + esc(description)) +
               '"><span class="port-name">' +
               esc(portLabel) +
               '</span>' + (wireless ? '<svg class="wireless-port-symbol" viewBox="0 0 44 32" aria-hidden="true"><path d="M5 10q17-15 34 0M11 17q11-10 22 0M17 23q5-5 10 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="22" cy="29" r="2" fill="currentColor"/></svg>' : '<svg viewBox="0 0 44 32" aria-hidden="true"><path class="socket" d="M5 3h34v20H28v6H16v-6H5z"/><path class="contacts" d="M12 6v7m5-7v7m5-7v7m5-7v7m5-7v7"/><path class="socket-edge" d="M9 19h7v5h12v-5h7"/></svg>') + '<span class="port-led" aria-hidden="true"></span>' +

@@ -31,7 +31,7 @@
   if (pressedPointers.size || e.buttons) return;
   if(tip.contains(e.target)){win.clearTimeout(hideTimer);return;}
   const el=e.target.closest('[data-tooltip],button[aria-label]');
-  if(!el||el.closest('.pinned-note'))return;
+  if(!el||el.closest('.pinned-note')||el.matches('[data-port-details]'))return;
   if(owner===el&&!tip.hidden){win.clearTimeout(hideTimer);return;}
   if(pendingOwner===el)return;
   hide();pendingOwner=el;

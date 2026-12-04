@@ -219,7 +219,7 @@ window.NetworkExplorerPickers = {
                   ? d.name
                   : appLabel(d.type) +
                     (d.host
-                      ? " on " + net.device(d.host).name
+                      ? " on "
                       : " (unattached)"),
             ) +
             "</span>";
@@ -246,7 +246,26 @@ window.NetworkExplorerPickers = {
               )
               ?.focus({ preventScroll: true });
           };
-          list.append(row);
+          const host = !isDevice && !isNote && net.device(d.host);
+          if (host) {
+            const entry = document.createElement('div');
+            entry.className = 'device-picker-entry';
+            const pill = document.createElement('button');
+            pill.type = 'button';
+            pill.className = 'note-mention-link';
+            pill.dataset.pickerId = host.id;
+            pill.dataset.pickerAttribute = 'data-device';
+            pill.setAttribute('aria-label', 'Select ' + host.name);
+            pill.innerHTML = '<span class="mention-glyph">' + noteTargetIcon(host.id) + '</span><span>' + esc(host.name) + '</span>';
+            pill.onclick = () => {
+              hide();
+              document.dispatchEvent(new CustomEvent('note-device-navigate', {detail: host.id}));
+            };
+            pill.onpointerenter = () => { clearTimeout(previewTimer); highlightItem(pill); };
+            pill.onpointerleave = () => highlightItem(null);
+            entry.append(row, pill);
+            list.append(entry);
+          } else list.append(row);
         }
         if (!items.length) {
           const empty = document.createElement("span");

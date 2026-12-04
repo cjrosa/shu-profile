@@ -986,8 +986,8 @@ main > aside[hidden] {
   stroke: #d99516;
 }
 .node.selected .device-body {
-  fill: #bceee9;
-  stroke: #087c89;
+  fill: #fff1c9;
+  stroke: #d99516;
   stroke-width: 4;
 }
 
@@ -3231,6 +3231,18 @@ body[data-platform="paloalto"] .vlan-badge {
 .dns-record-form input {
   min-width: 0;
 }
+#inspector .dns-record > summary { gap:7px; padding:8px; }
+#inspector .dns-record-type { width:20px; height:20px; flex-basis:20px; }
+#inspector .dns-record-summary { font-size:12px; line-height:1.4; }
+#inspector .dns-record-summary small { margin-top:2px; font-family:"Courier New",monospace; }
+#inspector .dns-record-form { padding:8px; }
+#inspector .dns-record-form input[name="address"] { font-family:"Courier New",monospace; }
+#inspector .dns-record-footer { display:grid; grid-template-columns:minmax(0,1fr); gap:8px; }
+#inspector .dns-record-actions { align-items:center; justify-content:flex-end; gap:2px; padding:0; margin:0; }
+#inspector .dns-record-actions button { display:inline-flex; align-items:center; justify-content:center; width:24px; height:28px; min-height:28px; padding:3px; margin:0; border:0; background:transparent; box-shadow:none; }
+#inspector .dns-record-actions button svg { width:16px; height:16px; }
+#inspector .dns-record-actions button[type="submit"] { color:var(--teal); }
+#inspector .dns-record-actions button:hover { background:var(--pale); }
 .compact-application svg {
   fill: none;
   stroke: var(--teal);
@@ -5524,6 +5536,25 @@ body[data-panel^="browser:"] .browser-tab {
   visibility: visible;
 }
 
+#port-details-tooltip {
+  position:fixed; z-index:10031; padding:8px 10px; background:#fff; color:#344154;
+  border:1px solid #d3dde5; border-radius:9px; box-shadow:0 5px 20px #24384d25;
+  font-size:12px; max-width:min(350px,calc(100vw - 16px)); max-height:calc(100vh - 16px); overflow:auto;
+}
+#port-details-tooltip[hidden] { display:none; }
+#port-details-tooltip .port-connection-details { padding:0; margin:0; border:0; border-radius:0; box-shadow:none; background:transparent; }
+#port-details-tooltip dl { display:grid; grid-template-columns:auto minmax(0,1fr); gap:2px 10px; font-size:11px; line-height:1.35; margin:5px 0 0; }
+#port-details-tooltip dt { color:#637184; }
+#port-details-tooltip dd { margin:0; overflow-wrap:anywhere; }
+#port-details-tooltip .port-address { font-family:"Courier New",monospace; }
+#port-details-tooltip .port-endpoint-details + .port-endpoint-details { border-top:1px solid #d3dde5; margin-top:10px; padding-top:8px; }
+#port-details-tooltip .port-endpoint-details > small { display:block; color:#637184; font-size:10px; margin:3px 0; }
+#port-details-tooltip .port-endpoint-details:only-child > small { display:none; }
+#port-details-tooltip .port-connection-details + .port-connection-details { border-top:2px solid #a6bfc6; margin-top:12px; padding-top:8px; }
+#canvas [data-port-details] { pointer-events:all; cursor:help; }
+#canvas .port-anchor.port-details-associated { opacity:1; }
+#canvas .port-details-associated .port-dot { fill:#ffe3a1; stroke:#b67710; stroke-width:2.5; filter:drop-shadow(0 0 3px #e7a52c); }
+#canvas text.port-details-associated { fill:#945900; font-weight:700; paint-order:stroke; stroke:#fff3cc; stroke-width:3px; }
 #subnet-tooltip {
   position: fixed;
   z-index: 10030;
@@ -8458,13 +8489,15 @@ body.welcome-open:not(.external-panel-page) > main > .center {
 
 .dhcp-pool > summary {
   position: relative;
-  padding-right: 44px;
+  padding-right: 34px;
+  list-style: none;
 }
-.dhcp-pool > summary > [data-pool-delete] {
-  position: absolute;
-  right: 7px;
-  top: 7px;
-}
+.dhcp-pool > summary::-webkit-details-marker { display:none; }
+#inspector .dhcp-pool,
+#inspector .dhcp-pool > summary,
+#inspector .dhcp-pool-form { background:transparent; }
+.dhcp-pool-chevron { position:absolute; right:10px; top:50%; width:14px; height:14px; transform:translateY(-50%); fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
+.dhcp-pool[open] > summary .dhcp-pool-chevron { transform:translateY(-50%) rotate(90deg); }
 .dhcp-pool [data-pool-delete],
 #dhcp-pool-add {
   border: 0;
@@ -8645,7 +8678,7 @@ body.welcome-open .canvas-status-bar {
   max-width: 240px;
   max-height: 220px;
   overflow: auto;
-  padding: 4px;
+  padding: 2px;
   background: #fff;
   border: 1px solid var(--line);
   border-radius: 7px;
@@ -8658,9 +8691,11 @@ body.welcome-open .canvas-status-bar {
 .device-picker-list button {
   display: flex;
   align-items: center;
-  gap: 7px;
+  gap: 5px;
   width: 100%;
-  padding: 5px 7px;
+  min-height: 0;
+  margin: 0;
+  padding: 2px 3px;
   border: 0;
   border-radius: 4px;
   background: transparent;
@@ -8672,8 +8707,8 @@ body.welcome-open .canvas-status-bar {
   background: #e9f3f2;
 }
 .device-picker-list svg {
-  width: 24px;
-  height: 22px;
+  width: 20px;
+  height: 18px;
   flex: none;
 }
 .device-picker-list button span {
@@ -8687,6 +8722,16 @@ body.welcome-open .canvas-status-bar {
   color: var(--muted);
   font-size: 11px;
 }
+.device-picker-entry { display:flex; align-items:center; gap:4px; padding-right:2px; }
+.device-picker-entry > button:first-child { width:auto; flex:0 1 auto; min-width:0; min-height:0; padding:2px 0 2px 3px; gap:5px; }
+.device-picker-list .note-mention-link {
+  display:inline-flex; align-items:center; width:auto; min-width:0; min-height:0; margin:0;
+  gap:3px; padding:0 5px; border:1px solid #bbdcd6; border-radius:999px;
+  background:#e0f0ed; color:var(--teal); font:600 10px/1.5 system-ui,sans-serif;
+}
+.device-picker-list .note-mention-link:hover { filter:brightness(.96); border-color:var(--teal); }
+.device-picker-list .note-mention-link:focus-visible { outline:1px solid var(--teal); outline-offset:2px; }
+.device-picker-list .note-mention-link svg { width:14px; height:14px; }
 .canvas-device-picker.picker-divider {
   border-left: 1px solid var(--line);
   padding-left: 7px;
@@ -9278,15 +9323,15 @@ body:not(.external-panel-page) #left-panel > .unified-palette {
     animation: none;
   }
 }
-/* Clear selection with a quiet tint and a fine outline at every zoom level. */
+/* Keep selection consistent with the amber inventory hover highlight. */
 .node.selected:not(.table-highlight) .device-body {
-  fill: #eaf5f3;
-  stroke: #4e9690;
-  stroke-width: 1.5;
+  fill: #fff1c9;
+  stroke: #d99516;
+  stroke-width: 2;
   vector-effect: non-scaling-stroke;
 }
 .node.selected {
-  filter: none;
+  filter: drop-shadow(0 0 5px #e7a52c);
 }
 
 .nat-badge rect {
@@ -10148,8 +10193,8 @@ body[data-platform="paloalto"] #inspector .vlan-row { grid-template-columns:minm
 #dhcp-server-form .dhcp-pool-form input[name="end"],
 #dhcp-server-form .dhcp-pool-form input[name="gateway"],
 #dhcp-server-form .dhcp-pool-form input[name="dns"] { font-family: "Courier New", Courier, monospace; }
-#dhcp-server-form .dhcp-pool-form > .pair:last-child { grid-template-columns: minmax(0, 1fr) auto; gap: 8px; align-items: end; }
-#dhcp-server-form .dhcp-pool-actions { align-items: center; gap: 2px; padding: 0; margin: 0 0 5px; }
+#dhcp-server-form .dhcp-pool-form > .pair:last-child { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+#dhcp-server-form .dhcp-pool-actions { align-items: center; justify-content: flex-end; gap: 2px; padding: 0; margin: 0; }
 #dhcp-server-form .dhcp-pool-actions button { display: inline-flex; align-items: center; justify-content: center; width: 24px; height: 28px; min-height: 28px; padding: 3px; margin: 0; border: 0; background: transparent; box-shadow: none; }
 #dhcp-server-form .dhcp-pool-actions button svg { width: 16px; height: 16px; }
 #dhcp-server-form .dhcp-pool-actions button[type="submit"] { color: var(--teal); }
