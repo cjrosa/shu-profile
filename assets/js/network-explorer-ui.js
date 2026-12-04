@@ -3129,6 +3129,49 @@
     const shape=https&&!failed?'<rect x="5" y="10" width="14" height="11" rx="2"/><path d="M8 10V6a4 4 0 0 1 8 0v4M12 14v3"/>':'<path d="M12 3 2 21h20ZM12 9v5M12 17v1"/>';
     return '<span class="browser-security '+state+'" role="img" aria-label="'+label+'" title="'+label+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+shape+'</svg></span>';
   }
+  function bindBrowserAddressPreview(host, deviceId) {
+    let preview = null, hideTimer = null;
+    const hide = () => { clearTimeout(hideTimer); preview?.remove(); preview = null; highlightTableDevice(null); };
+    const deferHide = () => { clearTimeout(hideTimer); hideTimer = setTimeout(hide, 300); };
+    const show = input => {
+      hide();
+      const client = net.device(deviceId);
+      let url;
+      try { url = new URL(input.value); } catch { return; }
+      if (!['http:', 'https:'].includes(url.protocol)) return;
+      const name = url.hostname.toLowerCase().replace(/\.$/, '');
+      const cached = net.dnsCache[deviceId]?.[name];
+      const dns = net.devices.find(d => d.ip === client?.dnsServerAddress && d.dnsServer?.enabled);
+      const record = dns?.dnsServer.records.find(r => r.name.toLowerCase().replace(/\.$/, '') === name);
+      const address = /^\d+\.\d+\.\d+\.\d+$/.test(name) ? name : cached?.expiresAt > Date.now() ? cached.address : record?.address;
+      const servers = address ? net.devices.filter(d => d.ip === address && d.webServer) : [];
+      preview = input.ownerDocument.createElement('div');
+      preview.className = 'browser-destination-preview';
+      preview.setAttribute('role', 'tooltip');
+      preview.innerHTML = '<strong>Expected web server</strong>' + (servers.length ? servers.map(d => '<div><span class="frame-device-pill" data-frame-device="' + esc(d.id) + '" tabindex="0">' + noteTargetIcon(d.id) + '<span>' + esc(d.name) + '</span></span> ' + esc(address) + (d.webServer.enabled ? '' : ' · Service disabled') + '</div>').join('') : '<div>' + esc(address ? 'No web server configured at ' + address : 'No known address from this client’s DNS configuration.') + '</div>') + '<small>Configuration preview; reachability is not verified.</small>';
+      preview.addEventListener('pointerenter', () => clearTimeout(hideTimer));
+      preview.addEventListener('pointerleave', deferHide);
+      preview.addEventListener('focusin', () => clearTimeout(hideTimer));
+      preview.addEventListener('focusout', e => { if (!preview?.contains(e.relatedTarget)) deferHide(); });
+      for (const event of ['pointerover', 'focusin']) preview.addEventListener(event, e => {
+        const pill = e.target.closest('[data-frame-device]');
+        if (pill && !pill.contains(e.relatedTarget)) {
+          revealDevice(pill.dataset.frameDevice);
+          highlightTableDevice(pill);
+        }
+      });
+      input.ownerDocument.body.append(preview);
+      const rect = input.getBoundingClientRect(), view = input.ownerDocument.defaultView;
+      preview.style.left = Math.max(8, Math.min(rect.left, view.innerWidth - preview.offsetWidth - 8)) + 'px';
+      preview.style.top = Math.max(8, Math.min(rect.bottom + 6, view.innerHeight - preview.offsetHeight - 8)) + 'px';
+      if (servers.length === 1) highlightTableDevice({dataset:{frameDevice:servers[0].id}});
+    };
+    host.addEventListener('pointerover', e => { if (e.target.id === 'browser-url') show(e.target); });
+    host.addEventListener('pointerout', e => { if (e.target.id === 'browser-url') deferHide(); });
+    host.addEventListener('input', e => { if (e.target.id === 'browser-url') hide(); });
+    host.addEventListener('pointerdown', hide);
+    host.addEventListener('focusout', deferHide);
+  }
   function browserMarkup(d, expanded = false) {
     const page = net.httpPages[d.id],
       url = browserDrafts.get(d.id) ?? d.browserServer.url;
@@ -3190,6 +3233,7 @@
     if (entry.browserBound) return;
     entry.browserBound = true;
     const host = entry.host;
+    bindBrowserAddressPreview(host, d.id);
     host.addEventListener(
       "input",
       (e) => {
@@ -3223,6 +3267,7 @@
   }
   function bindWebPanel(d, type) {
     if (type === "browser") {
+      bindBrowserAddressPreview($('browser-form'), d.id);
       $("browser-url").oninput = (e) => {browserDrafts.set(d.id, e.target.value);e.target.previousElementSibling.outerHTML=browserSecurityMarkup(e.target.value,net.httpPages[d.id]);};
       $("browser-form").onsubmit = (e) => {
         e.preventDefault();
@@ -4309,11 +4354,11 @@
     bindPortGlow(host);
     if (key === 'operations') bindOperationReferencePreview(host);
     host.addEventListener("pointerover", (e) =>
-      highlightTableDevice(e.target.closest("[data-table-mac], [data-frame-device]")),
+      e.target.id !== "browser-url" && highlightTableDevice(e.target.closest("[data-table-mac], [data-frame-device]")),
     );
     host.addEventListener("pointerout", () => highlightTableDevice(null));
     host.addEventListener("focusin", (e) =>
-      highlightTableDevice(e.target.closest("[data-table-mac], [data-frame-device]")),
+      e.target.id !== "browser-url" && highlightTableDevice(e.target.closest("[data-table-mac], [data-frame-device]")),
     );
     host.addEventListener("focusout", () => highlightTableDevice(null));
     popup.addEventListener("pagehide", () => {
@@ -4456,7 +4501,7 @@
   }
   for (const event of ["pointerover", "focusin"])
     document.addEventListener(event, (e) =>
-      highlightTableDevice(e.target.closest("[data-table-mac], [data-frame-device]")),
+      e.target.id !== "browser-url" && highlightTableDevice(e.target.closest("[data-table-mac], [data-frame-device]")),
     );
   for (const event of ["pointerout", "focusout"])
     $("inspector").addEventListener(event, (e) =>
