@@ -1001,6 +1001,38 @@
         (l.a === device && l.ap === port) || (l.b === device && l.bp === port),
     );
   }
+  function cablePortAvailable(d, p) {
+    return !d.wifi && !p.parentPort && (d.role !== 'ap' || p.id === 'p0') &&
+      p.enabled && !occupied(d.id, p.id);
+  }
+  function initiateDeviceConnection(source, destination) {
+    if (!source || !destination || source.id === destination.id || !editable()) return;
+    cancelConnect();
+    const laptop = source.wifi ? source : destination.wifi ? destination : null;
+    const ap = source.role === 'ap' ? source : destination.role === 'ap' ? destination : null;
+    if (laptop && ap) {
+      select(laptop.id);
+      const network = $('wifi-network');
+      network.value = ap.id;
+      network.dispatchEvent(new Event('change', {bubbles:true}));
+      network.closest('form').scrollIntoView({block:'nearest'});
+      $('wifi-client-password').focus({preventScroll:true});
+      say('Wi-Fi setup: ' + ap.wireless.ssid + '. Enter the password if required, then connect.');
+      return;
+    }
+    if (laptop) {
+      say('Wireless laptops connect to an access point. Drop onto a Wireless AP to open Wi-Fi setup.');
+      return;
+    }
+    if ([source, destination].some(d => !d.ports.some(p => cablePortAvailable(d, p)))) {
+      say('Each endpoint needs an enabled, available Ethernet port.');
+      return;
+    }
+    const dx = destination.x - source.x, dy = destination.y - source.y;
+    const side = Math.abs(dx) >= Math.abs(dy) ? (dx >= 0 ? 'right' : 'left') : (dy >= 0 ? 'bottom' : 'top');
+    pickAnchor({dataset:{anchorDevice:source.id,anchorPort:side}});
+    pickAnchor({dataset:{anchorDevice:destination.id,anchorPort:{right:'left',left:'right',top:'bottom',bottom:'top'}[side]}});
+  }
   function drawAnchors() {
     $("anchors").innerHTML = net.devices
       .flatMap((d) =>
@@ -1062,7 +1094,7 @@
         destination = net.device(device);
       if (
         [source, destination].some(
-          (d) => !d.ports.some((p) => !p.parentPort && p.enabled && !occupied(d.id, p.id)),
+          (d) => !d.ports.some((p) => cablePortAvailable(d, p)),
         )
       ) {
         say("Each endpoint needs an enabled, available Ethernet port.");
@@ -1114,8 +1146,9 @@
       portPicker.querySelectorAll("[data-port]").forEach((button) => {
         const p = d.ports.find((p) => p.id === button.dataset.port),
           used = occupied(d.id, p.id);
-        const state = used ? "In use" : p.enabled ? "Available" : "Disabled";
-        button.disabled = used || !p.enabled;
+        const state = used ? "In use" : !p.enabled ? "Disabled" :
+          p.parentPort ? "Logical interface" : d.wifi || (d.role === 'ap' && p.id !== 'p0') ? "Wi-Fi only" : "Available";
+        button.disabled = !cablePortAvailable(d, p);
         button.removeAttribute("aria-pressed");
         button.classList.toggle("occupied", used);
         button.setAttribute("aria-label", p.name + " - " + state);
@@ -6129,6 +6162,7 @@
     if(!paletteDrag)return {valid:false};
     if(paletteDrag.kind==='certificate')return {host,valid:!!device?.webServer&&!device.webServer.certificateName&&(!app||app.type==='web')};
     if(paletteDrag.kind==='application')return {host,valid:host?device?.type==='host'&&!device[appKey(paletteDrag.type)]:!occupied};
+    if(paletteDrag.kind==='device')return {host:node ? host : null,valid:!!node||!occupied};
     return {valid:!occupied};
   }
   svg.addEventListener('dragover',e=>{
@@ -6143,9 +6177,24 @@
     const target=paletteDropTarget(e.target),pending=paletteDrag,p=point(e);
     clearPaletteDrag();
     if(!target.valid)return;
+    let addedDevice = null;
     mutate(()=>{
       if(pending.kind==='certificate')attachCertificate(target.host);
-      else if(pending.kind==='device')selected=net.add(pending.type,p.x,p.y).id;
+      else if(pending.kind==='device'){
+        const destination=net.device(target.host);
+        if(destination){
+          // Place beside the target, preserving existing positions and leaving room for labels.
+          outer: for(let ring=1;ring<=net.devices.length+1;ring++){
+            for(const [dx,dy] of [[-160,0],[160,0],[0,150],[0,-150]]){
+              const x=destination.x+dx*ring,y=destination.y+dy*ring;
+              if(net.devices.every(d=>Math.abs(d.x-x)>=120||Math.abs(d.y-y)>=120)){
+                p.x=x;p.y=y;break outer;
+              }
+            }
+          }
+        }
+        addedDevice=net.add(pending.type,p.x,p.y);selected=addedDevice.id;
+      }
       else if(pending.kind==='note'){createNote(p.x,p.y);return;}
       else {
         const a=net.addApplication(p.x,p.y,pending.type);selected=a.id;
@@ -6153,6 +6202,7 @@
       }
       finishPlacement();openInspector();
     });
+    if(addedDevice && target.host)initiateDeviceConnection(addedDevice,net.device(target.host));
   });
 
   svg.addEventListener(
@@ -6525,37 +6575,7 @@
         destination = net.device(dropped.target);
       moveDeviceVisual(source, dropped.startX, dropped.startY);
       draw();
-      if (!editable()) return;
-      const dx = destination.x - source.x,
-        dy = destination.y - source.y,
-        a =
-          Math.abs(dx) >= Math.abs(dy)
-            ? dx >= 0
-              ? "right"
-              : "left"
-            : dy >= 0
-              ? "bottom"
-              : "top",
-        b = { right: "left", left: "right", top: "bottom", bottom: "top" }[a];
-      cancelConnect();
-      pickAnchor(
-        svg.querySelector(
-          '[data-anchor-device="' +
-            source.id +
-            '"][data-anchor-port="' +
-            a +
-            '"]',
-        ),
-      );
-      pickAnchor(
-        svg.querySelector(
-          '[data-anchor-device="' +
-            destination.id +
-            '"][data-anchor-port="' +
-            b +
-            '"]',
-        ),
-      );
+      initiateDeviceConnection(source, destination);
       return;
     }
     $("devices")
