@@ -4049,10 +4049,11 @@
       if(d.type === "router") NetworkExplorerFirewallUI.bind(net,d,mutate,styleInspectorSelect,(id,order)=>{openTool('events',true);if(!NetworkExplorerCapture.revealEvent(id,order))say('This packet is no longer in Activity. Run a fresh scan.');syncExternal();});
       bindVlanPanel(d);
       if(d.type==='switch'){bindArpPolicy(d);if($('open-arp-inspection'))$('open-arp-inspection').onclick=()=>selectApplication('arpInspection:'+d.id);}
-      if(d.type!=='switch'&&d.firewallMode!=='transparent'){
-        const clear=document.createElement('button');clear.id='clear-device-arp';clear.type='button';clear.className='vlan-icon-button';clear.title='Clear this ARP cache';clear.setAttribute('aria-label','Clear this ARP cache');clear.dataset.tooltip='Clear this ARP cache';clear.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 3 7 7-11 11H6l-4-4L14 3ZM7 12l7 7M10 21h12"/></svg>';
+      if(d.firewallMode!=='transparent'){
+        const cacheName=d.type==='switch'?'MAC forwarding table':'ARP cache';
+        const clear=document.createElement('button');clear.id=d.type==='switch'?'clear-device-mac':'clear-device-arp';clear.type='button';clear.className='vlan-icon-button';clear.title='Clear this '+cacheName;clear.setAttribute('aria-label',clear.title);clear.dataset.tooltip=clear.title;clear.innerHTML='<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 3 7 7-11 11H6l-4-4L14 3ZM7 12l7 7M10 21h12"/></svg>';
         const actions=document.createElement('span');actions.className='arp-cache-header-actions';$('float-table').before(actions);actions.append(clear,$('float-table'));
-        clear.onclick=()=>{if(!editable())return;safely(()=>{net.clearArpCache(d.id);render();});};
+        clear.onclick=()=>{if(!editable())return;safely(()=>{if(d.type==='switch')net.clearMacTable(d.id);else net.clearArpCache(d.id);render();});};
       }
       $("inspector")
         .querySelectorAll("[data-port]")
@@ -4272,11 +4273,11 @@
     bindPortGlow(host);
     if (key === 'operations') bindOperationReferencePreview(host);
     host.addEventListener("pointerover", (e) =>
-      highlightTableDevice(e.target.closest("[data-table-mac]")),
+      highlightTableDevice(e.target.closest("[data-table-mac], [data-frame-device]")),
     );
     host.addEventListener("pointerout", () => highlightTableDevice(null));
     host.addEventListener("focusin", (e) =>
-      highlightTableDevice(e.target.closest("[data-table-mac]")),
+      highlightTableDevice(e.target.closest("[data-table-mac], [data-frame-device]")),
     );
     host.addEventListener("focusout", () => highlightTableDevice(null));
     popup.addEventListener("pagehide", () => {
@@ -4405,7 +4406,7 @@
   };
   function highlightTableDevice(row) {
     const mac = row?.dataset.tableMac;
-    const device = mac
+    const device = row?.dataset.frameDevice ? net.device(row.dataset.frameDevice) : mac
       ? net.devices.find((d) => d.ports.some((p) => p.mac === mac))
       : null;
     $("devices")
@@ -4419,13 +4420,17 @@
   }
   for (const event of ["pointerover", "focusin"])
     document.addEventListener(event, (e) =>
-      highlightTableDevice(e.target.closest("[data-table-mac]")),
+      highlightTableDevice(e.target.closest("[data-table-mac], [data-frame-device]")),
     );
   for (const event of ["pointerout", "focusout"])
     $("inspector").addEventListener(event, (e) =>
       highlightTableDevice(e.relatedTarget?.closest?.("[data-table-mac]")),
     );
 
+  document.addEventListener('pointerout', e => {
+    if (e.target.closest('[data-frame-device]')) highlightTableDevice(e.relatedTarget?.closest?.('[data-frame-device]'));
+  });
+  $('examine').addEventListener('close', () => highlightTableDevice(null));
   function noteTarget(id) {
     return net.device(id) || applications().find((a) => a.id === id);
   }
@@ -5368,6 +5373,15 @@
       else commit();
     }, duration);
   }
+  function frameAddressPill(value, key) {
+    const mac = ['src','dst','sha','tha'].includes(key);
+    if (!mac && !['sip','dip','tip'].includes(key)) return '';
+    if (!value || ['00:00:00:00:00:00','ff:ff:ff:ff:ff:ff','0.0.0.0','255.255.255.255'].includes(String(value).toLowerCase())) return '';
+    const matches = net.devices.filter(d => mac
+      ? d.ports.some(p => p.mac?.toLowerCase() === String(value).toLowerCase())
+      : d.ip === value || d.ports.some(p => p.ip === value));
+    return matches.map(d => '<span class="frame-device-pill" data-frame-device="' + esc(d.id) + '"><span class="mention-glyph">' + noteTargetIcon(d.id) + '</span><span>' + esc(d.name) + '</span></span>').join('');
+  }
   function frameHeaderCard(frame, label, peer) {
     const cell = (name, value, key) =>
       '<div class="frame-field' +
@@ -5378,7 +5392,7 @@
       esc(name) +
       "</span><code>" +
       esc(value) +
-      "</code></div>";
+      "</code>" + frameAddressPill(value, key) + "</div>";
     const ethernet =
       cell("Destination MAC", frame.dst, "dst") +
       cell("Source MAC", frame.src, "src") +
@@ -5488,45 +5502,31 @@
     );
   }
   function frameComparison(r, d) {
-    const outgoing = d.type !== "switch" ? r.outgoingFrames || [] : [];
-    return (
-      '<div class="frame-comparison' +
-      (r.frame && outgoing.length ? " has-outgoing" : "") +
-      '">' +
-      (r.frame
-        ? frameHeaderCard(
-            r.frame,
-            "Incoming" +
-              (r.frame.dhcp ? " DHCP " + r.frame.dhcp : "") +
-              (r.ingress
-                ? " - " + d.ports.find((p) => p.id === r.ingress).name
-                : ""),
-            null,
-          )
-        : '<div class="evidence">' +
-          esc(r.target ? "Destination: " + r.target : "Local event") +
-          "</div>") +
-      outgoing
-        .map((o) =>
-          frameHeaderCard(
-            o.frame,
-            "Outgoing" +
-              (o.frame.dhcp ? " DHCP " + o.frame.dhcp : "") +
-              " - " +
-              d.ports.find((p) => p.id === o.port).name,
-            r.frame,
-          ),
-        )
-        .join("") +
-      "</div>" +
-      (r.frame
-        ? '<p class="frame-schematic-note">Selected fields &middot; schematic' +
-          (outgoing.some((o) => o.frame.type === r.frame.type)
-            ? " &middot; Highlighted fields changed"
-            : "") +
-          "</p>"
-        : "")
-    );
+    const outgoing = d.type !== 'switch' ? r.outgoingFrames || [] : [];
+    const relation = o => NetworkExplorerWatch.frameRelationship(d, r.contextFrame || r.frame, o.frame, r.nat);
+    const forwarded = outgoing.filter(o => relation(o) === 'forwarded');
+    const paired = outgoing.filter(o => r.frame && ['reply','response'].includes(relation(o)));
+    const separate = outgoing.filter(o => relation(o) !== 'forwarded' && !paired.includes(o));
+    const portName = id => d.ports.find(p => p.id === id)?.name || id;
+    const incoming = r.frame ? frameHeaderCard(r.frame, 'Incoming' + (r.ingress ? ' - ' + portName(r.ingress) : ''), null)
+      : r.contextFrame ? '' : '<div class="evidence">' + esc(r.target ? 'Destination: ' + r.target : 'Local event') + '</div>';
+    const messages = {
+      released: ['Waiting packet released', 'The ARP reply supplies the next-hop MAC address. A separate IPv4 packet was waiting for this mapping; it is now encapsulated in a new Ethernet frame. The ARP reply is not converted into this packet.'],
+      resolution: ['Neighbor resolution started', 'The IPv4 packet waits while this separate ARP request asks for the next-hop MAC address. The ARP request is not a rewritten version of the IPv4 packet.'],
+      reply: ['New ARP reply', 'This is a new response to the incoming ARP request, not the same frame forwarded.'],
+      response: ['New response', 'Processing the incoming message produces a separate outgoing message, not a before/after version of the same packet.'],
+      originated: ['New outgoing frame', 'The locally generated message is encapsulated for transmission.']
+    };
+    return '<div class="frame-comparison' + (forwarded.length || paired.length ? ' has-outgoing' : '') + '">' + incoming +
+      forwarded.map(o => frameHeaderCard(o.frame, 'Outgoing - ' + portName(o.port), r.frame)).join('') +
+      paired.map(o => frameHeaderCard(o.frame, 'Outgoing - ' + portName(o.port), null)).join('') + '</div>' +
+      paired.map(o => '<div class="frame-causal-explanation"><p>' + esc(messages[relation(o)][1]) + '</p></div>').join('') +
+      separate.map(o => {
+        const [title, explanation] = messages[relation(o)];
+        return '<div class="frame-comparison frame-causal-stage"><div class="frame-causal-explanation"><strong>' + esc(title) + '</strong><p>' + esc(explanation) + '</p></div>' +
+          frameHeaderCard(o.frame, 'Outgoing - ' + portName(o.port), null) + '</div>';
+      }).join('') + '<p class="frame-schematic-note">Selected fields &middot; schematic' +
+      (forwarded.length ? ' &middot; Highlighted fields changed on the forwarded packet' : '') + '</p>';
   }
   function watchDhcpReport(r) {
     if(r.kind==='arp-spoof-send'||r.arpIntercept)return !!net.device(r.device)?.spooferWatch;
@@ -5557,20 +5557,92 @@
     const tabLabel = key => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + tabPaths[key] + '"/></svg><span>' + esc(short[key]) + '</span>';
     const purpose = {arp:'Resolve the next-hop link-layer address and inspect neighbor-table changes.',routing:'Compare routes and the selected next hop, including OSPF state when applicable.',switching:'Inspect MAC learning and the forwarding decision.',nat:'Compare addresses and ports before and after translation.',firewall:'Inspect the matched policy, action, and connection state.',icmp:'Follow the echo request, reply, or delivery failure.',tcp:'Inspect TCP flags, sequence information, and transport behavior.',udp:'Follow UDP delivery, DNS resolution, or DHCP address assignment.',other:'Inspect the device decision and its supporting evidence.'};
     const take = selector => [...evidence.querySelectorAll(selector)].map(el => el.outerHTML).join('');
+    const protocolEvidence = key => {
+      const scoped = NetworkExplorerWatch.protocolReport(r, key);
+      const mixed = [r.frame, ...(r.outgoingFrames || []).map(o => o.frame)].some(frame => frame && NetworkExplorerWatch.protocolCategory(frame) !== key);
+      const released = key === 'arp' && (r.outgoingFrames || []).some(o => o.frame.type === 'IPv4');
+      const waiting = (r.waitingPackets || []).filter(w => NetworkExplorerWatch.protocolCategory(w.packet) === key);
+      const pending = waiting.map(w => '<div class="frame-causal-explanation"><strong>Waiting for neighbor resolution</strong><p>' + esc(d.name + ' is holding this packet for transmission on ' + (d.ports.find(p => p.id === w.port)?.name || w.port) + '. The next-hop MAC address for ' + w.nextHop + ' is not yet known. An ARP request has been sent; this packet remains queued and has not been transmitted. Once the mapping is learned, it can be encapsulated in a new Ethernet frame and released.') + '</p></div>').join('');
+      return pending + frameComparison(scoped, d) + (released ? '<p class="hint">The learned MAC releases waiting IP traffic. Its packet details appear in the corresponding ICMP, TCP, or UDP tab when that category is watched.</p>' : '') +
+        (key === 'arp' ? take('.watch-table-evidence') : '') +
+        (mixed ? '' : take('.decision'));
+    };
     const selectors = {arp:'.frame-comparison,.frame-schematic-note,.watch-table-evidence,.decision',routing:'.watch-routing-evidence,.watch-ospf-evidence,.decision',switching:'.frame-comparison,.watch-table-evidence,.decision',nat:'.nat-evidence,.decision',firewall:'.firewall-examine,.decision',icmp:'.frame-comparison,.frame-schematic-note,.decision',tcp:'.frame-comparison,.frame-schematic-note,.decision',udp:'.frame-comparison,.frame-schematic-note,.decision',other:'.frame-comparison,.watch-table-evidence,.decision'};
-    body.innerHTML = '<div class="watch-perspective-tabs" role="tablist" aria-label="Watch perspectives">' + keys.map(key => '<button type="button" role="tab" id="watch-tab-' + key + '" data-watch-perspective="' + key + '" aria-controls="watch-perspective-' + key + '" aria-selected="' + (key === first) + '" tabindex="' + (key === first ? '0' : '-1') + '">' + tabLabel(key) + '</button>').join('') + '</div>' + keys.map(key => '<div role="tabpanel" id="watch-perspective-' + key + '" aria-labelledby="watch-tab-' + key + '" tabindex="0"' + (key === first ? '' : ' hidden') + '><p class="watch-perspective-purpose">' + esc(purpose[key]) + '</p>' + (relevant.includes(key) ? take(selectors[key]) : '<p class="hint">This category is enabled, but no ' + esc(short[key]) + ' decision occurred in this event.</p>') + '</div>').join('');
+    body.innerHTML = '<div class="watch-perspective-tabs" role="tablist" aria-label="Watch perspectives">' + keys.map(key => '<button type="button" role="tab" id="watch-tab-' + key + '" data-watch-perspective="' + key + '" aria-controls="watch-perspective-' + key + '" aria-selected="' + (key === first) + '" tabindex="' + (key === first ? '0' : '-1') + '">' + tabLabel(key) + '</button>').join('') + '</div>' + keys.map(key => '<div role="tabpanel" id="watch-perspective-' + key + '" aria-labelledby="watch-tab-' + key + '" tabindex="0"' + (key === first ? '' : ' hidden') + '><p class="watch-perspective-purpose">' + esc(purpose[key]) + '</p>' + (relevant.includes(key) ? (['arp','icmp','tcp','udp'].includes(key) ? protocolEvidence(key) : take(selectors[key])) : '<p class="hint">This category is enabled, but no ' + esc(short[key]) + ' decision occurred in this event.</p>') + '</div>').join('');
     body.querySelectorAll('[data-watch-perspective]').forEach(button => {
+      button.disabled = !relevant.includes(button.dataset.watchPerspective);
+      button.setAttribute('aria-disabled', String(button.disabled));
+      if (button.disabled) {
+        button.tabIndex = -1;
+        button.title = 'No relevant evidence for this event.';
+      }
       button.onkeydown = watchPerspectiveKeys;
       button.onclick = () => {
+        if (button.disabled) return;
         body.querySelectorAll('[role="tab"]').forEach(tab => {const active = tab === button; tab.setAttribute('aria-selected', String(active)); tab.tabIndex = active ? 0 : -1;});
         body.querySelectorAll('[role="tabpanel"]').forEach(panel => {panel.hidden = panel.id !== button.getAttribute('aria-controls');});
+        highlightTableDevice(null);
+        syncWatchAdvance();
         if (externalPanels.has('examine')) syncExternal();
       };
     });
+    const controls = document.createElement('div');
+    controls.id = 'examine-category-watches';
+    controls.setAttribute('role', 'group');
+    controls.setAttribute('aria-label', 'Watch categories for ' + d.name);
+    controls.innerHTML = '<span>Watch:</span><button type="button" id="examine-watch-all">All</button><button type="button" id="examine-watch-none">None</button>' + NetworkExplorerWatch.options(d).map(key => '<label class="examine-watch-control"><input id="examine-category-' + key + '" data-watch-category="' + key + '" type="checkbox" role="switch" checked aria-label="Watch ' + esc(NetworkExplorerWatch.labels[key]) + '"><span class="watch-switch-track" aria-hidden="true"></span><span>' + esc(short[key]) + '</span></label>').join('');
+    $('examine').querySelector('footer').prepend(controls);
+    const setAll = enabled => {
+      d.watch = enabled;
+      delete d.watchDecisions;
+      $('examine-watch').checked = enabled;
+      $('examine-watch-status').textContent = enabled ? 'On' : 'Off';
+      syncCategoryWatchControls();
+      draw(); inspector(); syncExternal();
+    };
+    $('examine-watch-all').onclick = () => setAll(true);
+    $('examine-watch-none').onclick = () => setAll(false);
+    syncCategoryWatchControls();
+    controls.querySelectorAll('input').forEach(input => {
+      input.onchange = () => {
+        const chosen = [...controls.querySelectorAll('input:checked')].map(control => control.dataset.watchCategory);
+        d.watch = chosen.length > 0;
+        if (!chosen.length || chosen.length === NetworkExplorerWatch.options(d).length) delete d.watchDecisions;
+        else d.watchDecisions = chosen;
+        $('examine-watch').checked = d.watch;
+        $('examine-watch-status').textContent = d.watch ? 'On' : 'Off';
+        syncCategoryWatchControls();
+        draw(); inspector(); syncExternal();
+      };
+    });
+  }
+  function syncCategoryWatchControls() {
+    if (!staged) return;
+    const d = net.device(staged.report.device);
+    $('examine-watch-all')?.setAttribute('aria-pressed', String(!!d.watch && !Array.isArray(d.watchDecisions)));
+    $('examine-watch-none')?.setAttribute('aria-pressed', String(!d.watch));
+    document.querySelectorAll('#examine-category-watches input').forEach(input => {
+      const enabled = !!d.watch && (!Array.isArray(d.watchDecisions) || d.watchDecisions.includes(input.dataset.watchCategory));
+      input.checked = enabled; input.toggleAttribute('checked', enabled);
+      const tab = $('watch-tab-' + input.dataset.watchCategory);
+      tab?.classList.toggle('watch-category-off', !enabled);
+      if (tab) tab.title = tab.disabled ? 'No relevant evidence for this event.' : enabled ? '' : 'Watch off for future events; current evidence remains available.';
+    });
+  }
+  function nextWatchPerspective() {
+    const tabs = [...$('examine-body').querySelectorAll('[data-watch-perspective]:not(:disabled)')];
+    const current = tabs.findIndex(tab => tab.getAttribute('aria-selected') === 'true');
+    return current >= 0 ? tabs[current + 1] : null;
+  }
+  function syncWatchAdvance() {
+    const next = nextWatchPerspective(), button = $('continue');
+    button.textContent = next ? 'Next' : 'Continue';
+    button.setAttribute('aria-label', next ? 'Next perspective: ' + next.textContent.trim() : 'Continue traffic');
   }
   function watchPerspectiveKeys(event) {
     if (!['ArrowLeft','ArrowRight','Home','End'].includes(event.key)) return;
-    const tabs = [...event.target.closest('[role="tablist"]').querySelectorAll('[role="tab"]')];
+    const tabs = [...event.target.closest('[role="tablist"]').querySelectorAll('[role="tab"]:not(:disabled)')];
+    if (!tabs.length) return;
     const index = tabs.indexOf(event.target);
     const next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (index + (event.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length;
     event.preventDefault();
@@ -5579,6 +5651,7 @@
     event.target.ownerDocument.getElementById(id)?.focus();
   }
   function examine() {
+    $('examine-category-watches')?.remove();
     const { report: r } = staged,
       d = net.device(r.device);
     previousFocus = document.activeElement;
@@ -5651,6 +5724,7 @@
             "</p>"
           : "");
     if (!appWatch && !watchApp) buildWatchPerspectives(d, r);
+    syncWatchAdvance();
     setSimulationStatus({ active: true, paused: true, examining: true });
     if (externalPanels.has("examine")) {
       syncExternal();
@@ -7016,6 +7090,13 @@
     }
   };
   $("continue").onclick = () => {
+    const next = nextWatchPerspective();
+    if (next) {
+      next.click();
+      $('examine-body').scrollTop = 0;
+      if (externalPanels.has('examine')) syncExternal();
+      return;
+    }
     $("examine").close();
     commit();
     previousFocus?.focus();
@@ -7031,6 +7112,7 @@
       d[appWatchKey($("examine-watch").dataset.scope)] =
         $("examine-watch").checked;
     else d.watch = $("examine-watch").checked;
+    syncCategoryWatchControls();
     $("examine-watch-status").textContent = $("examine-watch").checked
       ? "On"
       : "Off";

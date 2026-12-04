@@ -9,7 +9,7 @@
   function options(d) {
     if (d.firewallMode === "transparent") return ["firewall", "other"];
     if (d.type === "switch") return ["arp", "switching", "other"];
-    if (d.type === "router") return ["arp", "routing", "nat", "firewall", "other"];
+    if (d.type === "router") return ["arp", "routing", "nat", "firewall", "icmp", "tcp", "udp", "other"];
     return ["arp", "icmp", "tcp", "udp", "other"];
   }
   function categories(d, r) {
@@ -30,13 +30,44 @@
       }
       if (!result.length && r.outgoingFrames?.some(o => o.frame.type === "ARP")) result.push("arp");
     }
+    if (d.type === 'host' || d.type === 'router' && d.firewallMode !== 'transparent') {
+      for (const frame of [r.frame, ...(r.outgoingFrames || []).map(o => o.frame), ...(r.waitingPackets || []).map(w => w.packet)]) {
+        const key = protocolCategory(frame);
+        if (key && !result.includes(key)) result.push(key);
+      }
+    }
     return result.length ? result : ["other"];
+  }
+  function protocolCategory(frame) {
+    if (!frame) return null;
+    if (frame.type === 'ARP') return 'arp';
+    if (frame.protocol === 'TCP') return 'tcp';
+    if (frame.protocol === 'UDP') return 'udp';
+    return frame.icmp || frame.protocol === 'ICMP' || frame.protocol === 1 ? 'icmp' : null;
+  }
+  function protocolReport(report, category) {
+    return {...report, contextFrame: report.frame,
+      frame: protocolCategory(report.frame) === category ? report.frame : undefined,
+      outgoingFrames: (report.outgoingFrames || []).filter(o => protocolCategory(o.frame) === category)};
   }
   function matches(d, r) {
     return !!d?.watch && !r.kind?.endsWith("-application") &&
       (!Array.isArray(d.watchDecisions) || categories(d, r).some(k => d.watchDecisions.includes(k)));
   }
-  const api = { labels, options, categories, matches };
+  function frameRelationship(d, incoming, outgoing, nat) {
+    if (!incoming) return 'originated';
+    if (incoming.type === 'ARP' && outgoing.type === 'IPv4') return 'released';
+    if (incoming.type === 'IPv4' && outgoing.type === 'ARP') return 'resolution';
+    if (incoming.type === 'ARP' && outgoing.type === 'ARP') return 'reply';
+    const before = nat?.after || incoming;
+    if (incoming.type === 'IPv4' && outgoing.type === 'IPv4' &&
+        (d.type === 'router' || d.firewallMode === 'transparent') &&
+        before.sip === outgoing.sip && before.dip === outgoing.dip &&
+        before.protocol === outgoing.protocol && before.icmp === outgoing.icmp)
+      return 'forwarded';
+    return 'response';
+  }
+  const api = { labels, options, categories, matches, frameRelationship, protocolCategory, protocolReport };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.NetworkExplorerWatch = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);

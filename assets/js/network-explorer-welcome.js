@@ -199,7 +199,7 @@
       const button = document.createElement("button");
       button.type = "button";
       button.className = "welcome-recent";
-      button.innerHTML = svg("M3 5h7l2 3h9v12H3ZM3 12h18M7 16h4m3 0h3");
+      button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="2" y="16" width="6" height="5" rx="1"/><rect x="16" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M5 16v-4h14v4"/></svg>';
       const text = document.createElement("span");
       text.className = "welcome-recent-name";
       text.textContent = recent.name;

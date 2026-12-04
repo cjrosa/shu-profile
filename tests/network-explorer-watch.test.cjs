@@ -16,6 +16,61 @@ function routed() {
   while(n.queue.length) { assert.ok(reports.length < 100); reports.push(n.next()); }
   return { n, r, reports };
 }
+test('queued packets expose their pending next hop without claiming transmission', () => {
+  const { n, reports } = routed();
+  const waiting = reports.filter(r => r.waitingPackets?.length);
+  assert.ok(waiting.some(r => n.device(r.device).type === 'host'));
+  assert.ok(waiting.some(r => n.device(r.device).type === 'router'));
+  for (const r of waiting) {
+    assert.ok(Watch.categories(n.device(r.device),r).includes('icmp'));
+    for (const w of r.waitingPackets) {
+      assert.equal(w.packet.type,'IPv4');
+      assert.ok(r.outgoingFrames.some(o => o.frame.type === 'ARP' && o.frame.tip === w.nextHop));
+      assert.ok(!r.outgoingFrames.some(o => o.frame.type === 'IPv4' && o.frame.probe === w.packet.probe));
+      assert.ok(n.device(r.device).ports.some(p => p.id === w.port));
+    }
+  }
+});
+
+test('host and router ARP releases are causal stages, not packet transformations', () => {
+  const { n, reports } = routed();
+  const releases = reports.flatMap(r => (r.outgoingFrames || []).filter(o => r.frame?.type === 'ARP' && o.frame.type === 'IPv4').map(o => ({r,o})));
+  assert.ok(releases.some(({r}) => n.device(r.device).type === 'host'));
+  assert.ok(releases.some(({r}) => n.device(r.device).type === 'router'));
+  for (const {r,o} of releases) assert.equal(Watch.frameRelationship(n.device(r.device),r.frame,o.frame,r.nat),'released');
+  const forwards = reports.flatMap(r => (r.outgoingFrames || []).filter(o => r.frame?.type === 'IPv4' && o.frame.type === 'IPv4' && n.device(r.device).type === 'router').map(o => ({r,o})));
+  assert.ok(forwards.length);
+  for (const {r,o} of forwards) assert.equal(Watch.frameRelationship(n.device(r.device),r.frame,o.frame,r.nat),'forwarded');
+});
+test('resolution requests and replies are not before/after comparisons', () => {
+  const d = {type:'router'}, ip = {type:'IPv4',sip:'192.0.2.1',dip:'192.0.2.2',icmp:'Echo Request'};
+  assert.equal(Watch.frameRelationship(d,ip,{type:'ARP'}),'resolution');
+  assert.equal(Watch.frameRelationship(d,{type:'ARP',op:'Request'},{type:'ARP',op:'Reply'}),'reply');
+  assert.equal(Watch.frameRelationship(d,ip,{...ip,sip:ip.dip,dip:ip.sip,icmp:'Echo Reply'}),'response');
+  const translated = {...ip,sip:'198.51.100.1'};
+  assert.equal(Watch.frameRelationship(d,ip,translated,{after:translated}),'forwarded');
+});
+test('ARP releases expose separate protocol perspectives for hosts and routers', () => {
+  const { n, reports } = routed();
+  for (const r of reports.filter(r => r.frame?.type === 'ARP' && r.outgoingFrames?.some(o => o.frame.icmp))) {
+    const d = n.device(r.device);
+    assert.ok(Watch.options(d).includes('icmp'));
+    assert.ok(Watch.categories(d,r).includes('arp'));
+    assert.ok(Watch.categories(d,r).includes('icmp'));
+    assert.equal(Watch.protocolReport(r,'arp').outgoingFrames.length,0);
+    const icmp = Watch.protocolReport(r,'icmp');
+    assert.equal(icmp.frame,undefined);
+    assert.ok(icmp.outgoingFrames.every(o => o.frame.icmp));
+    assert.equal(icmp.contextFrame,r.frame);
+    assert.equal(Watch.matches({...d,watch:true,watchDecisions:['icmp']},r),true);
+  }
+  for (const protocol of ['TCP','UDP']) {
+    const r = {frame:{type:'ARP'},outgoingFrames:[{frame:{type:'IPv4',protocol}}]};
+    assert.ok(Watch.categories({type:'router'},r).includes(protocol.toLowerCase()));
+    assert.equal(Watch.protocolReport(r,'arp').outgoingFrames.length,0);
+    assert.equal(Watch.protocolReport(r,protocol.toLowerCase()).outgoingFrames.length,1);
+  }
+});
 test('routing-only Watch skips real ARP reports without changing successful ping', () => {
   const { n, r, reports } = routed();
   assert.equal(n.results.at(-1).ok, true);
