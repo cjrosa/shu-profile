@@ -55,9 +55,9 @@ window.NetworkExplorerInspectorPorts = {
               '" aria-label="' +
               esc(description) +
               (link ? '" data-port-details-trigger="corner' : '" title="' + esc(description)) +
-              '">' + (link ? '<span class="port-details-point" data-port-details="' + esc(d.id + ':' + p.id) + '" tabindex="0" role="img" aria-label="Port details for ' + esc(p.name) + '">i</span>' : '') + '<span class="port-name">' +
+              '">' + '<span class="port-name">' +
               esc(portLabel) +
-              '</span>' + (wireless ? '<svg class="wireless-port-symbol" viewBox="0 0 44 32" aria-hidden="true"><path d="M5 10q17-15 34 0M11 17q11-10 22 0M17 23q5-5 10 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="22" cy="29" r="2" fill="currentColor"/></svg>' : '<svg viewBox="0 0 44 32" aria-hidden="true"><path class="socket" d="M5 3h34v20H28v6H16v-6H5z"/><path class="contacts" d="M12 6v7m5-7v7m5-7v7m5-7v7m5-7v7"/><path class="socket-edge" d="M9 19h7v5h12v-5h7"/></svg>') + '<span class="port-led" aria-hidden="true"></span>' +
+              '</span><span class="port-socket-wrap">' + (wireless ? '<svg class="wireless-port-symbol" viewBox="0 0 44 32" aria-hidden="true"><path d="M5 10q17-15 34 0M11 17q11-10 22 0M17 23q5-5 10 0" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round"/><circle cx="22" cy="29" r="2" fill="currentColor"/></svg>' : '<svg viewBox="0 0 44 32" aria-hidden="true"><path class="socket" d="M5 3h34v20H28v6H16v-6H5z"/><path class="contacts" d="M12 6v7m5-7v7m5-7v7m5-7v7m5-7v7"/><path class="socket-edge" d="M9 19h7v5h12v-5h7"/></svg>') + (link ? '<span class="port-details-point" data-port-details="' + esc(d.id + ':' + p.id) + '" tabindex="0" role="img" aria-label="Port details for ' + esc(p.name) + '">i</span>' : '') + '</span><span class="port-led" aria-hidden="true"></span>' +
               (d.type === "switch"
                 ? '<span class="vlan-badge" style="--vlan-color:' +
                   esc(p.mode === 'trunk' ? '#61758a' : d.vlans.find((v) => v.id === p.accessVlan)?.color) +

@@ -588,8 +588,13 @@ footer {
   border: 1px solid transparent;
   background: transparent;
 }
+.interface-port .port-socket-wrap {
+  position: relative;
+  display: inline-flex;
+  flex: none;
+}
 .interface-port .port-details-point {
-  position:absolute; bottom:2px; right:2px; width:13px; height:13px;
+  position:absolute; top:0; right:0; transform:translate(45%, -30%); width:13px; height:13px;
   display:flex; align-items:center; justify-content:center; border:1px solid #9cabb8;
   border-radius:50%; background:#fff; color:#61758a; font:600 9px/1 system-ui,sans-serif;
   cursor:help; z-index:1;
@@ -2726,6 +2731,8 @@ body[data-platform="paloalto"] .vlan-badge {
   font: 600 10px/1.3 system-ui, sans-serif;
   cursor: default;
 }
+.subinterface-row .vlan-badge { padding:1px 4px; font-size:10px; line-height:1.3; }
+.subinterface-add-row .port-vlan-picker { flex:1; min-width:0; }
 .frame-device-pill .mention-glyph { display: inline-flex; flex-shrink: 0; }
 .frame-device-pill svg { width: 14px; height: 14px; }
 .frame-device-pill > span:last-child { overflow-wrap: anywhere; }
@@ -10241,6 +10248,9 @@ body[data-platform="paloalto"] #inspector .vlan-row { grid-template-columns:minm
 #port-config .subinterface-add-row { display: flex; align-items: center; gap: 4px; }
 #port-config .subinterface-add-row input { flex: 1; min-width: 0; width: 0; margin: 0; }
 #port-config .subinterface-add-row button { margin: 0; }
+#port-config .subinterface-add-row .port-vlan-picker { margin:0; width:100%; }
+#port-config .subinterface-add-actions { display:flex; justify-content:flex-end; gap:4px; margin-top:5px; }
+#port-config .subinterface-add-actions button { margin:0; }
 #port-config #remove-subinterface { display: flex; width: fit-content; margin: 12px auto; border: 0; }
 /* Compact DHCP pool editing with quiet confirm/cancel controls. */
 #dhcp-server-form .dhcp-pool-form { padding: 8px; }
