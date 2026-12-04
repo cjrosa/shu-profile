@@ -1592,9 +1592,10 @@
       const client = [d, peer].find(d => d?.wifi), wifi = link.medium === 'wifi';
       const active = link.enabled && p.enabled && other?.enabled && (!wifi || net.wifiStatus(client?.id) === 'Associated');
       const ip = d.type === 'host' ? d.ip : p.ip, prefix = d.type === 'host' ? d.prefix : p.prefix;
+      const subinterfaces = d.type === 'router' ? d.ports.filter(port => port.parentPort === p.id) : [];
       const rows = [['Port', p.enabled ? 'Enabled' : 'Disabled'], ['Link', active ? 'Up' : 'Down'],
         ['Connection', link.enabled ? 'Enabled' : 'Disabled'], ['Medium', wifi ? 'Wi-Fi' : 'Ethernet'],
-        ['IPv4', ip ? ip + (prefix == null ? '' : '/' + prefix) : d.type === 'switch' || d.firewallMode === 'transparent' ? 'Not applicable (Layer 2)' : 'Not configured'],
+        ['IPv4', subinterfaces.length ? 'On VLAN subinterfaces (below)' : ip ? ip + (prefix == null ? '' : '/' + prefix) : d.type === 'switch' || d.firewallMode === 'transparent' ? 'Not applicable (Layer 2)' : 'Not configured'],
         ['MAC', p.mac || 'Not assigned']];
       if (d.type === 'host') rows.push(['Address mode', d.addressMode === 'dhcp' ? 'DHCP' : 'Static']);
       if (d.type === 'switch') rows.push(['VLAN mode', p.mode === 'trunk' ? 'Trunk' : 'Access'],
@@ -1607,8 +1608,10 @@
       const rowValue = (label, value) => ['VLAN', 'Native VLAN', 'Allowed VLANs'].includes(label)
         ? (label === 'Allowed VLANs' ? (p.allowedVlans || []).map(vlanBadge).join(' ') || 'None' : vlanBadge(value))
         : esc(String(value ?? 'Not configured'));
+      if (subinterfaces.length) rows.push(['VLAN mode', 'Tagged VLANs']);
+      const subinterfaceRows = subinterfaces.map(port => '<dt>' + esc(port.name) + '</dt><dd>' + vlanBadge(port.vlanId) + ' <span class="port-address">' + esc(port.ip ? port.ip + (port.prefix == null ? '' : '/' + port.prefix) : 'Not configured') + '</span>' + (!net.interfaceEnabled(d, port) ? ' · Disabled' : '') + '</dd>').join('');
       return '<div class="port-endpoint-details"><small>' + esc(caption) + '</small><strong><button type="button" class="note-mention-link" data-port-device="' + esc(d.id) + '" aria-label="Select ' + esc(d.name) + '"><span class="mention-glyph">' + noteTargetIcon(d.id) + '</span><span>' + esc(d.name) + '</span></button> / ' + esc(p.name) + '</strong><dl>' + rows.map(([label,value]) =>
-        '<dt>' + esc(label) + '</dt><dd' + (['IPv4','MAC'].includes(label) ? ' class="port-address"' : '') + '>' + rowValue(label, value) + '</dd>').join('') + '</dl></div>';
+        '<dt>' + esc(label) + '</dt><dd' + (['IPv4','MAC'].includes(label) ? ' class="port-address"' : '') + '>' + rowValue(label, value) + '</dd>').join('') + subinterfaceRows + '</dl></div>';
     }
     function schedule(e) {
       if (interacting() || e.buttons) { hide(); return; }
