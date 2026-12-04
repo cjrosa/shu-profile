@@ -1576,8 +1576,15 @@
       if (d.type === 'switch') rows.push(['VLAN mode', p.mode === 'trunk' ? 'Trunk' : 'Access'],
         ...(p.mode === 'trunk' ? [['Native VLAN', p.nativeVlan], ['Allowed VLANs', (p.allowedVlans || []).join(', ')]] : [['VLAN', p.accessVlan]]));
       if (wifi) rows.push(['Wi-Fi status', net.wifiStatus(client?.id)]);
+      const vlanBadge = value => {
+        const vlan = d.vlans?.find(v => v.id === Number(value));
+        return '<span class="vlan-badge" style="--vlan-color:' + esc(vlan?.color || '#61758a') + '">' + esc(String(value)) + '</span>';
+      };
+      const rowValue = (label, value) => ['VLAN', 'Native VLAN', 'Allowed VLANs'].includes(label)
+        ? (label === 'Allowed VLANs' ? (p.allowedVlans || []).map(vlanBadge).join(' ') || 'None' : vlanBadge(value))
+        : esc(String(value ?? 'Not configured'));
       return '<div class="port-endpoint-details"><small>' + esc(caption) + '</small><strong>' + esc(d.name + ' / ' + p.name) + '</strong><dl>' + rows.map(([label,value]) =>
-        '<dt>' + esc(label) + '</dt><dd' + (['IPv4','MAC'].includes(label) ? ' class="port-address"' : '') + '>' + esc(String(value ?? 'Not configured')) + '</dd>').join('') + '</dl></div>';
+        '<dt>' + esc(label) + '</dt><dd' + (['IPv4','MAC'].includes(label) ? ' class="port-address"' : '') + '>' + rowValue(label, value) + '</dd>').join('') + '</dl></div>';
     }
     function schedule(e) {
       if (interacting() || e.buttons) { hide(); return; }
@@ -1601,6 +1608,13 @@
       clearTimeout(showTimer); clearTimeout(hideTimer); hideTimer = setTimeout(hide, 180);
     };
     document.addEventListener('pointerover', schedule);
+    // The details point is separate from the port's configuration action.
+    document.addEventListener('click', e => {
+      if (e.target.closest('.port-details-point')) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
+    document.addEventListener('keydown', e => {
+      if (e.target.closest('.port-details-point') && ['Enter', ' '].includes(e.key)) { e.preventDefault(); e.stopPropagation(); }
+    }, true);
     document.addEventListener('focusin', schedule);
     document.addEventListener('pointerout', e => { if (owner?.contains(e.target)) leave(e); });
     document.addEventListener('focusout', e => { if (owner?.contains(e.target)) leave(e); });

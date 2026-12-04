@@ -578,6 +578,7 @@ footer {
   gap: 8px 4px;
 }
 .interface-port {
+  position: relative;
   display: flex;
   flex-direction: column;
   align-items: center;
@@ -587,6 +588,14 @@ footer {
   border: 1px solid transparent;
   background: transparent;
 }
+.interface-port .port-details-point {
+  position:absolute; top:2px; right:2px; width:13px; height:13px;
+  display:flex; align-items:center; justify-content:center; border:1px solid #9cabb8;
+  border-radius:50%; background:#fff; color:#61758a; font:600 9px/1 system-ui,sans-serif;
+  cursor:help; z-index:1;
+}
+.interface-port .port-details-point:hover,
+.interface-port .port-details-point:focus-visible { color:#945900; border-color:#d99516; background:#fff1c9; outline:none; }
 .interface-port.enabled {
   color: #226b50;
 }
@@ -5547,6 +5556,7 @@ body[data-panel^="browser:"] .browser-tab {
 #port-details-tooltip dt { color:#637184; }
 #port-details-tooltip dd { margin:0; overflow-wrap:anywhere; }
 #port-details-tooltip .port-address { font-family:"Courier New",monospace; }
+#port-details-tooltip .vlan-badge { padding:0 4px; border-radius:3px; font-size:10px; line-height:1.3; vertical-align:baseline; }
 #port-details-tooltip .port-endpoint-details + .port-endpoint-details { border-top:1px solid #d3dde5; margin-top:10px; padding-top:8px; }
 #port-details-tooltip .port-endpoint-details > small { display:block; color:#637184; font-size:10px; margin:3px 0; }
 #port-details-tooltip .port-endpoint-details:only-child > small { display:none; }

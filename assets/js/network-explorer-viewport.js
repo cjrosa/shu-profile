@@ -305,13 +305,29 @@
   }
   function fit(){
     cancelLocate();
-    const b=contentBounds(),reserve=Math.min(.3,(panel.offsetHeight+28)/Math.max(1,canvas.clientHeight));
-    camera.zoom=clamp(Math.min(1,900/(b.width+120),560*(1-reserve)/(b.height+120)),.1,4);
-    camera.x=b.x+b.width/2-450/camera.zoom;camera.y=b.y-60;
+    const b=contentBounds(),width=canvas.clientWidth,height=canvas.clientHeight;
+    if (!width || !height) return;
+    // SVG meet scaling can leave gutters outside the nominal 900 x 560 viewBox.
+    // Fit to the actual visible canvas, with a small screen-space safety margin.
+    const margin=24,baseScale=Math.min(width/900,height/560);
+    const scale=Math.min(Math.max(1,width-margin*2)/Math.max(1,b.width),
+      Math.max(1,height-margin*2)/Math.max(1,b.height));
+    camera.zoom=clamp(scale/baseScale,.1,4);
+    camera.x=b.x+b.width/2-450/camera.zoom;
+    camera.y=b.y+b.height/2-280/camera.zoom;
     update();refreshOverview();
   }
   get('zoom-slider').min='10';
   get('zoom-reset').onclick=fit;
+  stage.addEventListener('dblclick', event => {
+    if (event.button !== 0 || !canvas.contains(event.target) || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || spaceHeld || areaMode || areaDrag || itemDrag || pinching) return;
+    if (canvas.classList.contains('placing') || !get('cancel-connect').hidden) return;
+    if (event.target.closest('[data-device],[data-application],[data-note],[data-capacity-monitor],[data-link],[data-port-details],[data-anchor-device],.in-flight-frame')) return;
+    event.preventDefault();
+    event.stopPropagation();
+    endPan();
+    fit();
+  });
   get('zoom-reset').title='Fit network';get('zoom-reset').setAttribute('aria-label','Fit network');
   // Keep the grabbed point under the pointer as the camera reveals more canvas.
   function stopItemDrag() {
