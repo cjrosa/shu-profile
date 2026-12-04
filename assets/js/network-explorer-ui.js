@@ -3269,14 +3269,14 @@
     if(d && a.type==='arpInspection'){
       bindWatch(d);
       $('inspector').innerHTML='<p class="hint">Built into <button id="application-host" class="application-host">'+noteTargetIcon(d.id)+'<span>'+esc(d.name)+'</span></button></p>'+NetworkExplorerArpSecurityUI.policyPanel(net,d,esc,inspectorPorts.interfacePanel(d,true));
-      $('application-host').onclick=()=>select(d.id);
+      $('application-host').onclick=()=>navigateNoteDevice(d.id);
       bindArpPolicy(d);
       return true;
     }
     if(d && ["firewall","ids"].includes(a.type)) {
       bindWatch(d);
       $("inspector").innerHTML='<p class="hint">Built into <button id="application-host" class="application-host">'+noteTargetIcon(d.id)+'<span>'+esc(d.name)+'</span></button></p><p class="hint">Enable and configure in the device Inspector.</p>'+NetworkExplorerFirewallUI.panel(net,d,esc,expiryMarkup,a.type);
-      $("application-host").onclick=()=>select(d.id);
+      $("application-host").onclick=()=>navigateNoteDevice(d.id);
       NetworkExplorerFirewallUI.bindEvidence(d,(id,order)=>{openTool('events',true);if(!NetworkExplorerCapture.revealEvent(id,order))say('This packet is no longer in Activity. Run a fresh scan.');syncExternal();});
       return true;
     }
@@ -3296,8 +3296,7 @@
       : '<p class="hint">Connect this application to a host, or drag it directly onto one.</p><button id="attach-app">Connect to host</button><button id="remove-app" class="danger">Remove application</button>';
     if (d) {
       $("application-host").onclick = () => {
-        selected = d.id;
-        render();
+        navigateNoteDevice(d.id);
       };
       if(a.type === "spoofer") NetworkExplorerArpSecurityUI.bindAttack($('inspector'),net,d,{
         styleSelect:styleInspectorSelect,
@@ -3942,6 +3941,21 @@
     }
   }
   function buildInspector() {
+    const locatedDevice = net.device(selected) || net.device(applications().find(a => a.id === selected)?.host);
+    const heading = $('inspector-title');
+    heading.classList.toggle('inspector-locate', !!locatedDevice);
+    heading.tabIndex = locatedDevice ? 0 : -1;
+    if (locatedDevice) {
+      heading.setAttribute('role', 'button');
+      heading.setAttribute('aria-label', 'Locate ' + locatedDevice.name + ' on canvas');
+    } else {
+      heading.removeAttribute('role');
+      heading.removeAttribute('aria-label');
+    }
+    heading.onclick = () => { if (locatedDevice) revealDevice(locatedDevice.id); };
+    heading.onkeydown = e => {
+      if (locatedDevice && ['Enter', ' '].includes(e.key)) { e.preventDefault(); revealDevice(locatedDevice.id); }
+    };
     switchTerminal();
     const consoleDevice = cliDevice();
     const cliReady = !!consoleDevice;
@@ -4631,6 +4645,13 @@
     select(d.id);
     revealDevice(id);
   }
+  $('inspector').addEventListener('pointerover', e => {
+    const pill = e.target.closest('#application-host');
+    if (pill && !pill.contains(e.relatedTarget)) {
+      const app = applications().find(a => a.id === selected);
+      if (app?.host) revealDevice(app.host);
+    }
+  });
   document.addEventListener("note-device-navigate", (e) =>
     navigateNoteDevice(e.detail),
   );

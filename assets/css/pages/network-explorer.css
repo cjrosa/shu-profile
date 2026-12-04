@@ -572,6 +572,9 @@ footer {
   background: #f0f6f4;
   box-shadow: inset 0 3px 0 #dceae5;
 }
+#inspector-title.inspector-locate { cursor:pointer; border-radius:4px; }
+#inspector-title.inspector-locate:hover { color:var(--teal); }
+#inspector-title.inspector-locate:focus-visible { outline:2px solid var(--teal); outline-offset:3px; }
 .interface-ports {
   display: grid;
   grid-template-columns: repeat(4, minmax(0, 1fr));
