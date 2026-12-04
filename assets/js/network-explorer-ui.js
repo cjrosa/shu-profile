@@ -1515,7 +1515,29 @@
     const tip = document.createElement('div');
     tip.id = 'port-details-tooltip'; tip.setAttribute('role', 'tooltip'); tip.hidden = true;
     document.body.append(tip);
-    let owner = null, showTimer, hideTimer, refreshTimer;
+    let owner = null, showTimer, hideTimer, refreshTimer, positionFrame;
+    function canvasAnchor() {
+      if (!owner) return null;
+      if (svg.contains(owner)) return owner;
+      const [id, pid] = (owner.dataset.portDetails || '').split(':');
+      const link = net.links.find(l => l.a === id && l.ap === pid || l.b === id && l.bp === pid);
+      const side = link && (link.a === id ? link.aAnchor : link.bAnchor);
+      return [...svg.querySelectorAll('[data-anchor-device]')].find(node => node.dataset.anchorDevice === id && node.dataset.anchorPort === side);
+    }
+    function positionOverlay() {
+      if (tip.hidden || !owner) return;
+      const anchor = canvasAnchor();
+      if (!anchor) { hide(); return; }
+      const bounds = svg.getBoundingClientRect(), r = anchor.getBoundingClientRect();
+      const left = Math.max(8, bounds.left + 8), top = Math.max(8, bounds.top + 8);
+      const right = Math.min(innerWidth - 8, bounds.right - 8), bottom = Math.min(innerHeight - 8, bounds.bottom - 8);
+      tip.style.maxWidth = Math.max(1, right - left) + 'px';
+      tip.style.maxHeight = Math.max(1, bottom - top) + 'px';
+      const x = r.right + 12 + tip.offsetWidth <= right ? r.right + 12 : r.left - tip.offsetWidth - 12;
+      tip.style.left = Math.max(left, Math.min(x, right - tip.offsetWidth)) + 'px';
+      tip.style.top = Math.max(top, Math.min(r.top, bottom - tip.offsetHeight)) + 'px';
+      positionFrame = requestAnimationFrame(positionOverlay);
+    }
     const pressed = new Set();
     const interacting = () => pressed.size || connecting || endpoint || pendingCable || drag || appGesture || cableGesture || placing;
     function clearAssociation() {
@@ -1530,6 +1552,7 @@
     }
     function hide() {
       clearTimeout(showTimer); clearTimeout(hideTimer); clearInterval(refreshTimer);
+      cancelAnimationFrame(positionFrame);
       clearAssociation();
       if (owner) {
         const ids = (owner.getAttribute('aria-describedby') || '').split(/\s+/).filter(id => id && id !== tip.id);
@@ -1552,7 +1575,7 @@
         tip.innerHTML = '<strong>Shared connection anchor</strong><p>Hover a cable’s port label to see that port’s details.</p>';
         return true;
       }
-      tip.innerHTML =
+      const markup =
         links.map(link => {
           const first = id || anchorId || link.a, second = link.a === first ? link.b : link.a;
           associate(link, first);
@@ -1560,6 +1583,7 @@
           return '<section class="port-connection-details">' + endpointDetails(link, first, 'Source / local') +
             (window.NetworkExplorerSettings?.showPeer ? endpointDetails(link, second, 'Connected peer') : '') + '</section>';
         }).join('');
+      if (tip.innerHTML !== markup) tip.innerHTML = markup;
       return true;
     }
     function endpointDetails(link, id, caption) {
@@ -1583,7 +1607,7 @@
       const rowValue = (label, value) => ['VLAN', 'Native VLAN', 'Allowed VLANs'].includes(label)
         ? (label === 'Allowed VLANs' ? (p.allowedVlans || []).map(vlanBadge).join(' ') || 'None' : vlanBadge(value))
         : esc(String(value ?? 'Not configured'));
-      return '<div class="port-endpoint-details"><small>' + esc(caption) + '</small><strong>' + esc(d.name + ' / ' + p.name) + '</strong><dl>' + rows.map(([label,value]) =>
+      return '<div class="port-endpoint-details"><small>' + esc(caption) + '</small><strong><button type="button" class="note-mention-link" data-port-device="' + esc(d.id) + '" aria-label="Select ' + esc(d.name) + '"><span class="mention-glyph">' + noteTargetIcon(d.id) + '</span><span>' + esc(d.name) + '</span></button> / ' + esc(p.name) + '</strong><dl>' + rows.map(([label,value]) =>
         '<dt>' + esc(label) + '</dt><dd' + (['IPv4','MAC'].includes(label) ? ' class="port-address"' : '') + '>' + rowValue(label, value) + '</dd>').join('') + '</dl></div>';
     }
     function schedule(e) {
@@ -1597,15 +1621,23 @@
         if (!renderDetails()) return;
         owner.setAttribute('aria-describedby', ((owner.getAttribute('aria-describedby') || '') + ' ' + tip.id).trim());
         tip.hidden = false;
-        const r = owner.getBoundingClientRect();
-        tip.style.left = Math.max(8, Math.min(r.right + 12, innerWidth - tip.offsetWidth - 8)) + 'px';
-        tip.style.top = Math.max(8, Math.min(r.top, innerHeight - tip.offsetHeight - 8)) + 'px';
-        refreshTimer = setInterval(renderDetails, 400);
+        if (!svg.contains(owner)) {
+          const [id, pid] = owner.dataset.portDetails.split(':');
+          const link = net.links.find(l => l.a === id && l.ap === pid || l.b === id && l.bp === pid);
+          const d = net.device(id);
+          const side = link && (link.a === id ? link.aAnchor : link.bAnchor);
+          if (d && side) svg.dispatchEvent(new CustomEvent('network-locate', {detail: portPosition(d, side)}));
+        }
+        positionOverlay();
+        refreshTimer = setInterval(() => {
+          // Keep interactive pills stable while the user is pointing at or tabbing through them.
+          if (!tip.matches(':hover') && !tip.contains(document.activeElement)) renderDetails();
+        }, 400);
       }, 700);
     }
     const leave = e => {
       if (owner?.contains(e.relatedTarget) || tip.contains(e.relatedTarget)) return;
-      clearTimeout(showTimer); clearTimeout(hideTimer); hideTimer = setTimeout(hide, 180);
+      clearTimeout(showTimer); clearTimeout(hideTimer); hideTimer = setTimeout(hide, owner?.matches('.port-details-point') ? 650 : 180);
     };
     document.addEventListener('pointerover', schedule);
     // The details point is separate from the port's configuration action.
@@ -1620,7 +1652,15 @@
     document.addEventListener('focusout', e => { if (owner?.contains(e.target)) leave(e); });
     tip.addEventListener('pointerenter', () => clearTimeout(hideTimer));
     tip.addEventListener('pointerleave', leave);
-    document.addEventListener('pointerdown', e => { pressed.add(e.pointerId); hide(); }, true);
+    tip.addEventListener('focusout', leave);
+    tip.addEventListener('click', e => {
+      const pill = e.target.closest('[data-port-device]');
+      if (!pill) return;
+      const id = pill.dataset.portDevice;
+      hide();
+      navigateNoteDevice(id);
+    });
+    document.addEventListener('pointerdown', e => { if (tip.contains(e.target)) return; pressed.add(e.pointerId); hide(); }, true);
     for (const type of ['pointerup','pointercancel','lostpointercapture']) document.addEventListener(type, e => pressed.delete(e.pointerId), true);
     document.addEventListener('keydown', e => { if (e.key === 'Escape') hide(); });
     document.addEventListener('scroll', e => { if (!tip.contains(e.target)) hide(); }, true);

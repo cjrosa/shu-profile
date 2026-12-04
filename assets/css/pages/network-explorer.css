@@ -589,7 +589,7 @@ footer {
   background: transparent;
 }
 .interface-port .port-details-point {
-  position:absolute; top:2px; right:2px; width:13px; height:13px;
+  position:absolute; bottom:2px; right:2px; width:13px; height:13px;
   display:flex; align-items:center; justify-content:center; border:1px solid #9cabb8;
   border-radius:50%; background:#fff; color:#61758a; font:600 9px/1 system-ui,sans-serif;
   cursor:help; z-index:1;
@@ -8734,14 +8734,18 @@ body.welcome-open .canvas-status-bar {
 }
 .device-picker-entry { display:flex; align-items:center; gap:4px; padding-right:2px; }
 .device-picker-entry > button:first-child { width:auto; flex:0 1 auto; min-width:0; min-height:0; padding:2px 0 2px 3px; gap:5px; }
-.device-picker-list .note-mention-link {
+.device-picker-list .note-mention-link,
+#port-details-tooltip .note-mention-link {
   display:inline-flex; align-items:center; width:auto; min-width:0; min-height:0; margin:0;
   gap:3px; padding:0 5px; border:1px solid #bbdcd6; border-radius:999px;
   background:#e0f0ed; color:var(--teal); font:600 10px/1.5 system-ui,sans-serif;
 }
-.device-picker-list .note-mention-link:hover { filter:brightness(.96); border-color:var(--teal); }
-.device-picker-list .note-mention-link:focus-visible { outline:1px solid var(--teal); outline-offset:2px; }
-.device-picker-list .note-mention-link svg { width:14px; height:14px; }
+.device-picker-list .note-mention-link:hover,
+#port-details-tooltip .note-mention-link:hover { filter:brightness(.96); border-color:var(--teal); }
+.device-picker-list .note-mention-link:focus-visible,
+#port-details-tooltip .note-mention-link:focus-visible { outline:1px solid var(--teal); outline-offset:2px; }
+.device-picker-list .note-mention-link svg,
+#port-details-tooltip .note-mention-link svg { width:14px; height:14px; }
 .canvas-device-picker.picker-divider {
   border-left: 1px solid var(--line);
   padding-left: 7px;
