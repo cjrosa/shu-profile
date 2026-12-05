@@ -134,6 +134,11 @@ window.NetworkExplorerSearch = {
           previousGroup = group;
           button.innerHTML = '<span class="command-title">' + esc(row.label) + '</span><small>' + esc([row.value, groupLabel, row.choices ? 'Choose…' : ''].filter(Boolean).join(' · ')) + '</small>';
           if (groupLabel) button.classList.add('command-group-start');
+          if (row.shortcut) {
+            const shortcut = document.createElement('kbd');
+            shortcut.className = 'command-shortcut'; shortcut.textContent = row.shortcut;
+            button.append(shortcut);
+          }
           button.onclick = () => {
             if (row.choices) {
               commands.execute(row);

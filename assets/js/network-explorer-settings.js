@@ -3,6 +3,14 @@
   'use strict';
   const key = 'network-explorer.settings.onlyUsedResources';
   let onlyUsedResources = false;
+  let terminalAutoFit = false;
+  try { terminalAutoFit = localStorage.getItem('network-explorer.terminalAutoFit') === 'true'; } catch (_) {}
+  function setTerminalAutoFit(enabled) {
+    terminalAutoFit = !!enabled;
+    let saved = true;
+    try { localStorage.setItem('network-explorer.terminalAutoFit', String(terminalAutoFit)); } catch (_) { saved = false; }
+    document.dispatchEvent(new CustomEvent('network-settings-change', {detail:{name:'terminalAutoFit',saved}}));
+  }
   let showPeer = false;
   try { showPeer = localStorage.getItem('network-explorer.settings.showPeer') === 'true'; } catch (_) {}
   let snapToGrid = false;
@@ -21,8 +29,8 @@
     }
   } catch (_) {}
   try { onlyUsedResources = localStorage.getItem(key) === 'true'; } catch (_) {}
-  const preferences = { viewportState: 'collapsed', viewportLocation: 'bottom-right', animationSpeed: '200' };
-  const choices = { animationSpeed: ['1100', '600', '200', '100', '0'], viewportState: ['collapsed', 'expanded'], viewportLocation: ['bottom-right', 'bottom-left', 'top-right', 'top-left'] };
+  const preferences = { viewportState: 'collapsed', viewportLocation: 'bottom-right', animationSpeed: '200', terminalFontSize:'13' };
+  const choices = { terminalFontSize:['10','11','12','13','14','15','16','18','20'], animationSpeed: ['1100', '600', '200', '100', '0'], viewportState: ['collapsed', 'expanded'], viewportLocation: ['bottom-right', 'bottom-left', 'top-right', 'top-left'] };
   for (const name of Object.keys(preferences)) {
     try {
       const saved = localStorage.getItem('network-explorer.settings.' + name);
@@ -30,6 +38,7 @@
     } catch (_) {}
   }
   window.NetworkExplorerSettings = { get onlyUsedResources() { return onlyUsedResources; },
+    get terminalAutoFit() { return terminalAutoFit; }, setTerminalAutoFit,
     get showPeer() { return showPeer; },
     get snapToGrid() { return snapToGrid; }, setSnapToGrid,
     snapCoordinate(value) {
@@ -41,6 +50,7 @@
     },
     get statusBarCategories() { return { ...statusBarCategories }; },
     get animationSpeed() { return preferences.animationSpeed; },
+    get terminalFontSize() { return preferences.terminalFontSize; },
     get viewportState() { return preferences.viewportState; }, get viewportLocation() { return preferences.viewportLocation; } };
   const gear = '<svg viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"><path d="m9 3 .6-1h4.8l.6 3 2 .9 2.7-1 2.4 4.2-2.1 2v2l2.1 2-2.4 4.2-2.7-1-2 .9-.6 3H9.6L9 19l-2-.9-2.7 1L1.9 15l2.1-2v-2L1.9 9l2.4-4.2 2.7 1 2-.9Z"/><circle cx="12" cy="12" r="3.5"/></svg>';
   document.addEventListener('DOMContentLoaded', () => {
@@ -116,6 +126,20 @@
     document.addEventListener('network-settings-change', event => {
       if (event.detail?.name === 'animationSpeed') applyAnimationSpeed();
     });
+    dialog.querySelector('nav').insertAdjacentHTML('beforeend', '<button type="button">Terminal</button>');
+    dialog.querySelector('.settings-empty').insertAdjacentHTML('beforebegin', '<section class="settings-row" data-category="Terminal"><h4><label for="settings-terminalFontSize">Terminal: Font size</label></h4><p>Size of CLI output and command input only. Default: 13px.</p><select id="settings-terminalFontSize">' + choices.terminalFontSize.map(size => '<option value="'+size+'">'+size+'px'+(size==='13'?' (default)':'')+'</option>').join('') + '</select><pre class="terminal-font-preview" aria-label="Terminal font preview">Host 1 &gt; ping 192.168.1.20\nReply from 192.168.1.20: bytes=32 time=1ms TTL=64\nHost 1 &gt; <span class="terminal-preview-cursor">▌</span></pre></section>');
+    const applyTerminalFont = () => document.documentElement.style.setProperty('--terminal-font-size', preferences.terminalFontSize + 'px');
+    dialog.querySelector('.settings-empty').insertAdjacentHTML('beforebegin', '<section class="settings-row" data-category="Terminal"><h4 id="settings-terminal-auto-fit-title">Terminal: Auto-fit on execute</h4><label class="certificate-toggle"><input id="settings-terminal-auto-fit" type="checkbox" role="switch" aria-labelledby="settings-terminal-auto-fit-title"><span class="certificate-switch" aria-hidden="true"></span><span>Fit the whole network into the canvas before executing a CLI command.</span></label></section>');
+    const autoFitInput = dialog.querySelector('#settings-terminal-auto-fit');
+    autoFitInput.checked = terminalAutoFit;
+    autoFitInput.onchange = () => setTerminalAutoFit(autoFitInput.checked);
+    document.addEventListener('network-settings-change', event => {
+      if (event.detail?.name !== 'terminalAutoFit') return;
+      autoFitInput.checked = terminalAutoFit;
+      dialog.querySelector('.settings-save-status').textContent = event.detail.saved ? '' : 'Applied for this session. Browser storage is unavailable.';
+    });
+    applyTerminalFont();
+    document.addEventListener('network-settings-change', event => { if (event.detail?.name === 'terminalFontSize') applyTerminalFont(); });
     document.body.append(dialog);
     for (const name of Object.keys(preferences)) {
       const input = dialog.querySelector('#settings-' + name);

@@ -4416,6 +4416,9 @@
     NetworkExplorerTooltips.install(popup);
     return true;
   }
+  document.addEventListener('network-settings-change', event => {
+    if (event.detail?.name === 'terminalFontSize') syncExternal();
+  });
   function syncExternal() {
     for (const [key, entry] of externalPanels) {
       if (entry.window.closed) {
@@ -4423,6 +4426,7 @@
         entry.onDock();
         continue;
       }
+      entry.window.document.documentElement.style.setProperty('--terminal-font-size', (window.NetworkExplorerSettings?.terminalFontSize || '13') + 'px');
       const html = entry.content();
       if (entry.host.innerHTML !== html) {
         const operationList = entry.host.querySelector('.operation-list');
@@ -9311,6 +9315,15 @@
       if (!entry.window.closed) refreshCountdowns(entry.window.document);
   }, 1000);
   window.addEventListener("pagehide", () => clearInterval(cacheTimer));
+  const syncTerminalAutoFit = () => {
+    $('terminal-auto-fit').setAttribute('aria-checked', String(window.NetworkExplorerSettings.terminalAutoFit));
+    syncExternal();
+  };
+  syncTerminalAutoFit();
+  $('terminal-auto-fit').onclick = () => window.NetworkExplorerSettings.setTerminalAutoFit(!window.NetworkExplorerSettings.terminalAutoFit);
+  document.addEventListener('network-settings-change', event => {
+    if (event.detail?.name === 'terminalAutoFit') syncTerminalAutoFit();
+  });
   $("command-form").onsubmit = (e) => {
     e.preventDefault();
     const raw = $("command").value.trim();
@@ -9319,6 +9332,7 @@
       say("Type @, select a device on the canvas, or use the selector above first.");
       return;
     }
+    if (window.NetworkExplorerSettings.terminalAutoFit) window.NetworkExplorerViewport?.fit();
     commandHistory.push(raw);
     historyIndex = commandHistory.length;
     commandDraft = "";

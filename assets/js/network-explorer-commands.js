@@ -60,7 +60,8 @@
             choices:control.tagName === 'SELECT' ? () => [...control.options].map(option=>({id:id+':'+option.value,label:option.textContent,value:control.value===option.value?'Current':'',disabled:option.disabled,run:()=>apply(option.value)})) : null});
         });
       });
-      return rows;
+      const shortcuts = {'dock-tab-terminal':'Ctrl+`', 'message-history':'Ctrl+H', 'save':'Ctrl+S', 'open-settings':'Ctrl+,', 'search-network':'Ctrl+F', 'undo-network':'Ctrl+Z', 'redo-network':'Ctrl+Y / Ctrl+Shift+Z', 'fast-forward':'F5', 'pause-animation':'Shift+F5', 'ospf-step':'F10'};
+      return rows.map(row => ({...row, shortcut:shortcuts[row.id] || ''}));
     }
     let choices = null;
     window.NetworkExplorerCommands = {
