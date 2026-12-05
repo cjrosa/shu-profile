@@ -246,7 +246,7 @@
       event.stopPropagation();
       if (event.key === 'Escape') { event.preventDefault(); dialog.close(); }
     });
-    for (const manual of document.querySelectorAll('.network-manual-link')) {
+    for (const manual of document.querySelectorAll('a.network-manual-link')) {
       const button = document.createElement('button');
       button.type = 'button';
       button.className = 'network-manual-link network-settings-entry' + (manual.classList.contains('header-manual-link') ? ' header-settings-entry' : '');

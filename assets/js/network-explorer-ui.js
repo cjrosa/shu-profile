@@ -458,7 +458,37 @@
   function revertConfiguration(deviceId = selected) {
     return finishCandidate(true, deviceId);
   }
-  const say = (text) => {
+  function messageNetworkKey() {
+    return JSON.stringify([net.title || '', net.devices.map(d => [d.id,d.type,d.name,d.ports.map(p=>p.mac)]), net.links.map(l=>[l.a,l.b])]);
+  }
+  window.NetworkExplorerMessageContext = {
+    key: messageNetworkKey,
+    device: id => net.device(id),
+    target: id => net.device(id) || applications().find(a => a.id === id),
+    browsers: () => applications().filter(a => a.type === 'browser' && a.host).map(a => ({id:a.id, name:'Browser on ' + net.device(a.host).name})),
+    icon: id => noteTargetIcon(id),
+    locate: id => revealDevice(applications().find(a => a.id === id)?.host || id),
+    activate(id, command) {
+      const app = applications().find(a => a.id === id);
+      if (app) { selectApplication(id); if (app.host) revealDevice(app.host); return; }
+      if (!net.device(id)) return;
+      navigateNoteDevice(id);
+      if (command) {
+        openTool('terminal', true);
+        $('command').value = command; commandDraft = command; historyIndex = commandHistory.length;
+        syncExternal(); $('command').focus({preventScroll:true});
+      }
+    }
+  };
+  const say = (text, options = {}) => {
+    const instruction = /\b(inspect|ping|acquire|open|start|run|read|observe|test|try|select|configure)\b/i.test(text);
+    const target = net.device(selected) || net.device(applications().find(a=>a.id===selected)?.host);
+    const relevant = instruction ? net.devices.filter(d =>
+      options.devices?.includes(d.id) || d.id === target?.id ||
+      (d.name.length > 2 && text.toLowerCase().includes(d.name.toLowerCase())) ||
+      (d.ip && text.includes(d.ip)) || (/OSPF/.test(text) && d.type === 'router' && d.ospf?.enabled)) : [];
+    const commands = instruction && target ? [...text.matchAll(/\b(ipconfig\s+\/renew|(?:ping|nslookup)\s+[a-z0-9](?:[a-z0-9.-]*[a-z0-9])?)\b/gi)].map(m=>({device:target.id,text:m[0]})) : [];
+    document.dispatchEvent(new CustomEvent('network-message', {detail:{text, network:net.title || 'Network canvas', context:messageNetworkKey(), devices:[...relevant.map(d=>({id:d.id,name:d.name})), ...(options.references || [])], commands}}));
     $("message").textContent = text;
     clearTimeout(messageTimer);
     messageTimer = setTimeout(() => ($("message").textContent = ""), 6500);
@@ -7305,7 +7335,7 @@
     cancelConnect();
     render();
     say(
-      "Acquire a lease using the renew icon or ipconfig /renew, then ping 192.168.1.2.",
+      "On DHCP Client, acquire a lease using ipconfig /renew, then ping 192.168.1.2 to test connectivity to DHCP Server.",
     );
   });
   registerExample("example-dhcp-relay", () => {
@@ -7353,7 +7383,7 @@
     cancelConnect();
     render();
     say(
-      "Watch the relay router to see broadcast become unicast. Acquire a lease, then ping 192.168.2.2.",
+      "Watch Relay Router to see broadcast become unicast. On DHCP Client, acquire a lease using ipconfig /renew, then ping 192.168.2.2 to test connectivity to Remote DHCP Server.",
     );
   });
   registerExample("example-static", () => {
@@ -9463,7 +9493,7 @@
     selected = client.id;
     render();
     say(
-      "Run nslookup server.example or ping server.example from the client CLI.",
+      "On DNS Client, run nslookup server.example or ping server.example.",
     );
   });
 
@@ -9590,8 +9620,10 @@
     openInspector();
     render();
     window.NetworkExplorerViewport?.fit();
+    const browsers = window.NetworkExplorerMessageContext.browsers();
     say(
-      "Open either Browser and visit www.internet.example. Inspect NAT Gateway for translations.",
+      'Open ' + browsers.map(a => a.name).join(' or ') + ' and visit www.internet.example. DNS resolves the website name to its IP address. Inspect NAT Gateway for translations.',
+      {references:browsers},
     );
   });
 
@@ -9720,7 +9752,6 @@
       fitOpenedNetwork();
       recordHistory(before, "Open recent network");
       e.detail.opened = true;
-      say("Recent network loaded and arranged. Learned tables start empty.");
     } catch (err) {
       say(err.message);
     }
