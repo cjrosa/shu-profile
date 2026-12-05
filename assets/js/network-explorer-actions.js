@@ -17,7 +17,7 @@
     "example-https": {title: "HTTPS and certificates", description: "Verify a server certificate, load an encrypted page, and inspect TLS traffic."},
     "example-echo-tcp": {title: "TCP Echo - Python debugger", description: "Step through a threaded Echo server and two clients, from DNS to TCP close."},
     "example-echo-udp": {title: "UDP Echo - Python debugger", description: "Follow recvfrom() and sendto() through the network, one datagram at a time."},
-    "example-direct": {title: "Direct connection", description: "Two hosts on one Ethernet cable. Explore ARP and ping without a switch."},
+    "example-direct": {title: "Direct connection", description: "Explore ARP and ping between two hosts."},
     "example-firewall": {title: "Firewall", description: "Allow DNS and web browsing, block ping, and inspect stateful replies."},
     "example-internet": {
       title: "Internet and NAT",
@@ -26,7 +26,7 @@
     },
     example: {
       title: "Simple LAN",
-      description: "Two configured hosts and an Ethernet switch.",
+      description: "Observe MAC learning and frame forwarding.",
     },
     "example-vlans": {
       title: "Two VLANs",
@@ -42,7 +42,7 @@
     },
     "example-dhcp": {
       title: "DHCP LAN",
-      description: "A client, switch and local DHCP server.",
+      description: "Acquire an address and inspect the DHCP exchange.",
     },
     "example-dhcp-relay": {
       title: "DHCP relay",
@@ -50,7 +50,7 @@
     },
     "example-dns": {
       title: "DNS LAN",
-      description: "Resolve names using a local DNS server.",
+      description: "Resolve a hostname, then test connectivity.",
     },
     "example-http": {
       title: "Web browsing",

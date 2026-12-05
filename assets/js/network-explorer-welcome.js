@@ -151,7 +151,7 @@
         "</strong><span>" +
         source.description +
         "</span>" +
-        "</span>";
+        '</span><svg class="welcome-example-arrow" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14m-5-5 5 5-5 5"/></svg>';
       group.append(b);
     }
   }

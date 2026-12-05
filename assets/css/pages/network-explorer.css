@@ -10720,6 +10720,18 @@ body[data-platform="paloalto"] #inspector .vlan-row { grid-template-columns:minm
 #terminal-panel #terminal-scroll #command-form[hidden] { display:none; }
 #terminal-running { height:24px; color:#9aa6b5; font:var(--terminal-font-size,13px)/24px Consolas,monospace; }
 #terminal-running[hidden] { display:none; }
+/* Compact example list, with unboxed topology illustrations. */
+#network-welcome .welcome-example { padding:8px 10px; margin-bottom:6px; gap:10px; border:1px solid #dde5eb; border-radius:7px; background:#fff; box-shadow:none; transform:none; transition:background .15s ease,border-color .15s ease; }
+#network-welcome .welcome-example > .welcome-example-art { width:58px; height:42px; padding:0; border-radius:0; background:transparent; transform:none; }
+#network-welcome .welcome-example > span { flex:1; min-width:0; }
+#network-welcome .welcome-example strong { line-height:1.3; margin-bottom:3px; }
+#network-welcome .welcome-example > span > span { line-height:1.4; }
+#network-welcome .welcome-example > .welcome-example-arrow { width:16px; height:16px; padding:0; border-radius:0; background:transparent; fill:none; stroke:currentColor; stroke-width:1.7; color:#81949e; transform:none; }
+#network-welcome .welcome-example:hover, #network-welcome .welcome-example:focus-visible { border-color:var(--teal); background:#f4f9f8; box-shadow:none; transform:none; }
+#network-welcome .welcome-example:focus-visible { outline:2px solid var(--teal); outline-offset:2px; }
+#network-welcome .welcome-example:hover > svg, #network-welcome .welcome-example:focus-visible > svg { background:transparent; transform:none; }
+#network-welcome .welcome-example:hover > .welcome-example-arrow, #network-welcome .welcome-example:focus-visible > .welcome-example-arrow { color:var(--teal); }
+#network-welcome .welcome-overview::before { opacity:.35; }
 #terminal-running span { display:block; width:1ch; overflow:hidden; white-space:nowrap; animation:terminal-running-dots 1.2s steps(7,end) infinite; }
 @keyframes terminal-running-dots { from { width:1ch; } to { width:8ch; } }
 @media (prefers-reduced-motion:reduce) { #terminal-running span { animation:none; width:3ch; } }
