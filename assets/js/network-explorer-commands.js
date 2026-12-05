@@ -5,7 +5,7 @@
     ['Ctrl+`', 'Open and focus Terminal', 'From the canvas or welcome screen.'],
     ['Ctrl+F', 'Search network', 'Search devices, applications, notes, and incidents.'],
     ['Ctrl+H', 'Open Message history', 'Review saved messages and network instructions.'],
-    ['Ctrl+Alt+P', 'Command palette', 'Search commands and settings.'],
+    ['Ctrl+Shift+P', 'Command palette', 'Search commands and settings.'],
     ['Ctrl+,', 'Open Settings', 'Preferences and keyboard shortcuts.'],
     ['Ctrl+S', 'Save network', 'Download the current network.'],
     ['Ctrl+Z', 'Undo network edit', 'Outside text fields.'],
@@ -101,7 +101,7 @@
       const input=$('network-query'); if(!input || !input.getClientRects().length)return;
       choices=null;input.value='> ';input.focus();input.dispatchEvent(new Event('input',{bubbles:true}));
     }
-    document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey&&!e.metaKey&&e.code==='KeyP'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)open();}},true);
+    document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.shiftKey&&!e.altKey&&!e.metaKey&&e.code==='KeyP'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)open();}},true);
     document.addEventListener('keydown', e => {
       if (!e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
       const code = e.code;
@@ -134,7 +134,7 @@
     }, true);
     for (const [id, shortcut] of [['command','Control+`'], ['network-query','Control+F'], ['message-history','Control+H'], ['save','Control+S']]) $(id)?.setAttribute('aria-keyshortcuts', shortcut);
     const button=document.createElement('button');button.type='button';button.className='network-manual-link header-settings-entry command-palette-entry';button.innerHTML=glyph;
-    button.title='Command palette (Ctrl+Alt+P)';button.setAttribute('aria-label',button.title);button.setAttribute('aria-keyshortcuts','Control+Alt+P');button.onclick=open;
+    button.title='Command palette (Ctrl+Shift+P)';button.setAttribute('aria-label',button.title);button.setAttribute('aria-keyshortcuts','Control+Shift+P');button.onclick=open;
     document.querySelector('.header-settings-entry')?.after(button);
   });
 })();
