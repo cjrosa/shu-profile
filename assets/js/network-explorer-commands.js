@@ -102,14 +102,25 @@
     }
     document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey&&!e.metaKey&&e.code==='KeyP'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)open();}},true);
     document.addEventListener('keydown', e => {
-      if (!e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || document.querySelector('dialog[open]')) return;
+      if (!e.ctrlKey || e.altKey || e.metaKey || e.shiftKey) return;
       const code = e.code;
-      if (!['Backquote', 'KeyF', 'KeyH', 'Comma', 'KeyS'].includes(code)) return;
+      if (code === 'KeyH') {
+        e.preventDefault(); e.stopImmediatePropagation();
+        if (e.repeat) return;
+        const dialog = document.querySelector('dialog[open]');
+        if (dialog) {
+          if (dialog.id === 'network-message-history') dialog.querySelector('input[type="search"]')?.focus();
+          return;
+        }
+        if (document.body.classList.contains('welcome-open')) $('welcome-resume')?.click();
+        $('message-history')?.click(); return;
+      }
+      if (document.querySelector('dialog[open]')) return;
+      if (!['Backquote', 'KeyF', 'Comma', 'KeyS'].includes(code)) return;
       e.preventDefault(); e.stopImmediatePropagation();
       if (e.repeat) return;
       if (code === 'Comma') { document.querySelector('.network-settings-entry')?.click(); return; }
       if (document.body.classList.contains('welcome-open')) $('welcome-resume')?.click();
-      if (code === 'KeyH') { $('message-history')?.click(); return; }
       if (code === 'KeyS') { if (!$('save')?.disabled) $('save')?.click(); return; }
       if (code === 'Backquote') {
         $('dock-tab-terminal')?.click();
