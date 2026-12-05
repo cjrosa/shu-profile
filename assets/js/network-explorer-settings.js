@@ -212,6 +212,16 @@
       }
       document.dispatchEvent(new CustomEvent('network-settings-change'));
     });
+    dialog.querySelector('nav').insertAdjacentHTML('beforeend', '<button type="button">Keyboard Shortcuts</button>');
+    for (const [keys, title, description] of window.NetworkExplorerShortcuts || []) {
+      const row = document.createElement('section');
+      row.className = 'settings-row shortcut-setting-row'; row.dataset.category = 'Keyboard Shortcuts';
+      const heading = document.createElement('h4'); heading.textContent = title;
+      const binding = document.createElement('kbd'); binding.textContent = keys;
+      const hint = document.createElement('p'); hint.textContent = description;
+      row.append(heading, binding, hint);
+      dialog.querySelector('.settings-empty').before(row);
+    }
     let category = 'Status Bar';
     const filter = () => {
       const words = search.value.toLowerCase().trim().split(/\s+/);

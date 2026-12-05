@@ -1,6 +1,20 @@
 /* Command palette delegates to existing controls so guards and preference persistence stay shared. */
 (function () {
   'use strict';
+  window.NetworkExplorerShortcuts = [
+    ['Ctrl+`', 'Open and focus Terminal', 'From the canvas or welcome screen.'],
+    ['Ctrl+F', 'Search network', 'Search devices, applications, notes, and incidents.'],
+    ['Ctrl+Alt+P', 'Command palette', 'Search commands and settings.'],
+    ['Ctrl+,', 'Open Settings', 'Preferences and keyboard shortcuts.'],
+    ['Ctrl+S', 'Save network', 'Download the current network.'],
+    ['Ctrl+Z', 'Undo network edit', 'Outside text fields.'],
+    ['Ctrl+Y / Ctrl+Shift+Z', 'Redo network edit', 'Outside text fields.'],
+    ['F5', 'Finish current exchange', 'While simulation work is available.'],
+    ['Shift+F5', 'Pause or resume simulation', 'While simulation work is available.'],
+    ['F10', 'Step one simulation event', 'While simulation work is available.'],
+    ['Escape', 'Dismiss or cancel', 'Close search, cancel placement, or cancel a connection.'],
+    ['↑ / ↓, Enter', 'Navigate and select search results', 'While search or command results are open.']
+  ];
   document.addEventListener('DOMContentLoaded', () => {
     const $ = id => document.getElementById(id);
     const storageKey = 'network-explorer.recentCommands';
@@ -85,6 +99,25 @@
       choices=null;input.value='> ';input.focus();input.dispatchEvent(new Event('input',{bubbles:true}));
     }
     document.addEventListener('keydown',e=>{if(e.ctrlKey&&e.altKey&&!e.metaKey&&e.code==='KeyP'){e.preventDefault();e.stopImmediatePropagation();if(!e.repeat)open();}},true);
+    document.addEventListener('keydown', e => {
+      if (!e.ctrlKey || e.altKey || e.metaKey || e.shiftKey || document.querySelector('dialog[open]')) return;
+      const code = e.code;
+      if (!['Backquote', 'KeyF', 'Comma', 'KeyS'].includes(code)) return;
+      e.preventDefault(); e.stopImmediatePropagation();
+      if (e.repeat) return;
+      if (code === 'Comma') { document.querySelector('.network-settings-entry')?.click(); return; }
+      if (document.body.classList.contains('welcome-open')) $('welcome-resume')?.click();
+      if (code === 'KeyS') { if (!$('save')?.disabled) $('save')?.click(); return; }
+      if (code === 'Backquote') {
+        $('dock-tab-terminal')?.click();
+        $('command')?.focus(); return;
+      }
+      choices = null;
+      const input = $('network-query');
+      input.closest('.canvas-header-search').classList.remove('command-mode');
+      input.value = ''; input.focus(); input.dispatchEvent(new Event('input', {bubbles:true}));
+    }, true);
+    for (const [id, shortcut] of [['command','Control+`'], ['network-query','Control+F'], ['save','Control+S']]) $(id)?.setAttribute('aria-keyshortcuts', shortcut);
     const button=document.createElement('button');button.type='button';button.className='network-manual-link header-settings-entry command-palette-entry';button.innerHTML=glyph;
     button.title='Command palette (Ctrl+Alt+P)';button.setAttribute('aria-label',button.title);button.setAttribute('aria-keyshortcuts','Control+Alt+P');button.onclick=open;
     document.querySelector('.header-settings-entry')?.after(button);
