@@ -10712,4 +10712,16 @@ body[data-platform="paloalto"] #inspector .vlan-row { grid-template-columns:minm
 #terminal-panel .terminal-os { padding:1px 5px; font-size:11px; }
 #terminal-panel .terminal-os svg { width:16px; height:16px; }
 #terminal-panel #terminal, #terminal-panel #command-form #command { font-size:var(--terminal-font-size,13px); }
+#terminal-panel #terminal-scroll { flex:1; min-height:0; overflow:auto; background:#0e1116; padding:8px; }
+#terminal-panel #terminal-scroll #terminal { flex:none; min-height:0; max-height:none; overflow:visible; padding:0; margin:0; white-space:pre-wrap; overflow-wrap:anywhere; }
+#terminal-panel #terminal-scroll #terminal:empty { display:none; }
+#terminal-panel #terminal-scroll #command-form { flex:none; position:static; min-height:24px; margin:0; padding:0; overflow:visible; border:0; }
+#terminal-panel #terminal-scroll #command-form.cli-needs-device { padding:3px 10px; border-radius:6px; gap:7px; }
+#terminal-panel #terminal-scroll #command-form[hidden] { display:none; }
+#terminal-running { height:24px; color:#9aa6b5; font:var(--terminal-font-size,13px)/24px Consolas,monospace; }
+#terminal-running[hidden] { display:none; }
+#terminal-running span { display:block; width:1ch; overflow:hidden; white-space:nowrap; animation:terminal-running-dots 1.2s steps(7,end) infinite; }
+@keyframes terminal-running-dots { from { width:1ch; } to { width:8ch; } }
+@media (prefers-reduced-motion:reduce) { #terminal-running span { animation:none; width:3ch; } }
+#terminal-panel #command-form.cli-needs-device #prompt::before { width:13px; height:13px; border-width:1px; font-size:10px; line-height:1; }
 #network-settings .terminal-font-preview { margin:8px 0 0; padding:10px; border:1px solid #303740; border-radius:5px; background:#0e1116; color:#c3ccd8; font-family:Consolas,monospace; font-size:var(--terminal-font-size,13px); line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }

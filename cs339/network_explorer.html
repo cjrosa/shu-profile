@@ -326,9 +326,11 @@
             <strong>Tab</strong> completes; Up/Down recalls history.
             <button id="terminal-auto-fit" type="button" role="switch" aria-checked="false" title="Fit the whole network on the canvas when executing a CLI command"><span class="terminal-auto-fit-track" aria-hidden="true"></span>Auto-fit on execute</button>
           </p>
+          <div id="terminal-scroll">
           <pre id="terminal" aria-live="polite">
 Welcome. Select a device and type help.</pre
           >
+          <div id="terminal-running" role="status" aria-label="Command executing" hidden><span aria-hidden="true">........</span></div>
           <form id="command-form">
             <label id="prompt" for="command">Select a device</label>
             <div class="command-row">
@@ -340,6 +342,7 @@ Welcome. Select a device and type help.</pre
               />
             </div>
           </form>
+          </div>
         </section>
         <section id="events-panel" class="capture-panel">
           <h2>

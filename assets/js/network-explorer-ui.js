@@ -30,11 +30,14 @@
   let refreshTroubleshooting = () => {};
   let refreshOperations = () => {}, operationReplay = null, operationReplayDetail = 'key';
   const operations = new NetworkExplorerOperations.Store();
+  let executingCli = false;
   const operationRestricted = () => !!refreshTroubleshooting.narrationLocked?.();
   NetworkExplorerOperations.install(NetworkExplorer.Network, (network, descriptor) => {
     if (operationReplay) throw Error('Return to live before starting an operation.');
     if (network !== net && network !== staged?.trial) return null;
-    return operations.begin(network, descriptor, networkIdentity(), operationRestricted());
+    const entry = operations.begin(network, descriptor, networkIdentity(), operationRestricted());
+    entry.cli = executingCli;
+    return entry;
   });
   const networkIdentities = new WeakMap();
   function networkIdentity(network = net) {
@@ -522,8 +525,8 @@
         draft: commandDraft,
         input: $("command").value,
         scroll: (
-          externalPanels.get("terminal")?.host.querySelector("#terminal") ||
-          $("terminal")
+          externalPanels.get("terminal")?.host.querySelector("#terminal-scroll") ||
+          $("terminal-scroll")
         ).scrollTop,
       });
     }
@@ -534,15 +537,17 @@
     commandDraft = terminalSession.draft;
     $("terminal").textContent = terminalSession.text;
     $("command").value = terminalSession.input;
-    $("terminal").scrollTop = terminalSession.scroll;
+    $("terminal-scroll").scrollTop = terminalSession.scroll;
   }
   const output = (text, id = cliDevice()?.id || null) => {
     const state = terminalState(id);
+    const scroller = externalPanels.get('terminal')?.host.querySelector('#terminal-scroll') || $('terminal-scroll');
+    const follow = terminalSession !== state || scroller.scrollHeight - scroller.clientHeight - scroller.scrollTop < 32;
     state.text += "\n" + text;
-    state.scroll = Number.MAX_SAFE_INTEGER;
+    state.scroll = follow ? Number.MAX_SAFE_INTEGER : scroller.scrollTop;
     if (terminalSession === state && terminalDevice === id) {
       $("terminal").textContent = state.text;
-      $("terminal").scrollTop = $("terminal").scrollHeight;
+      if (follow) $("terminal-scroll").scrollTop = $("terminal-scroll").scrollHeight;
     }
     syncExternal();
   };
@@ -4327,7 +4332,7 @@
       host.addEventListener(
         "scroll",
         (e) => {
-          if (e.target.id === "terminal" && terminalSession)
+          if (e.target.id === "terminal-scroll" && terminalSession)
             terminalSession.scroll = e.target.scrollTop;
         },
         true,
@@ -4420,6 +4425,7 @@
     if (event.detail?.name === 'terminalFontSize') syncExternal();
   });
   function syncExternal() {
+    syncTerminalPrompt();
     for (const [key, entry] of externalPanels) {
       if (entry.window.closed) {
         externalPanels.delete(key);
@@ -4455,7 +4461,7 @@
           if (start != null && next.setSelectionRange)
             next.setSelectionRange(start, end);
         }
-        const terminal = entry.host.querySelector("#terminal");
+        const terminal = entry.host.querySelector("#terminal-scroll");
         if (terminal) terminal.scrollTop = terminalSession?.scroll || 0;
       }
     }
@@ -6122,7 +6128,7 @@
       state.text = "";
       state.scroll = 0;
       $("terminal").textContent = "";
-      $("terminal").scrollTop = 0;
+      $("terminal-scroll").scrollTop = 0;
       syncExternal();
       return;
     }
@@ -7199,7 +7205,7 @@
     terminalPanel.hidden = false;
     terminalNotice.hidden = true;
     openTool("terminal", true);
-    $("terminal").scrollTop = terminalSession?.scroll || 0;
+    $("terminal-scroll").scrollTop = terminalSession?.scroll || 0;
     $("float-terminal").focus();
   }
   $("dock-terminal").onclick = dockTerminal;
@@ -9315,6 +9321,22 @@
       if (!entry.window.closed) refreshCountdowns(entry.window.document);
   }, 1000);
   window.addEventListener("pagehide", () => clearInterval(cacheTimer));
+  function syncTerminalPrompt() {
+    const form = $('command-form');
+    if (!form) return;
+    const id = cliDevice()?.id;
+    const busy = operations.entries.some(entry => entry.cli && entry.owner === networkIdentity() && entry.args[0] === id && entry.status === 'running');
+    const wasHidden = form.hidden;
+    if (busy && !wasHidden) form.dataset.restoreFocus = String(form.contains(document.activeElement));
+    form.hidden = busy;
+    $('terminal-running').hidden = !busy;
+    if (wasHidden && !busy) {
+      const scroll = $('terminal-scroll');
+      if (scroll.scrollHeight - scroll.clientHeight - scroll.scrollTop < 64) scroll.scrollTop = scroll.scrollHeight;
+      if (form.dataset.restoreFocus === 'true' && document.activeElement === document.body && !document.querySelector('dialog[open]')) $('command').focus({preventScroll:true});
+      delete form.dataset.restoreFocus;
+    }
+  }
   const syncTerminalAutoFit = () => {
     $('terminal-auto-fit').setAttribute('aria-checked', String(window.NetworkExplorerSettings.terminalAutoFit));
     syncExternal();
@@ -9326,6 +9348,8 @@
   });
   $("command-form").onsubmit = (e) => {
     e.preventDefault();
+    syncTerminalPrompt();
+    if ($('command-form').hidden) return;
     const raw = $("command").value.trim();
     if (!raw) return;
     if (!cliDevice()) {
@@ -9336,7 +9360,11 @@
     commandHistory.push(raw);
     historyIndex = commandHistory.length;
     commandDraft = "";
-    safely(() => command(raw));
+    $('terminal-scroll').scrollTop = $('terminal-scroll').scrollHeight;
+    const externalScroll = externalPanels.get('terminal')?.host.querySelector('#terminal-scroll');
+    if (externalScroll) externalScroll.scrollTop = externalScroll.scrollHeight;
+    executingCli = true;
+    try { safely(() => command(raw)); } finally { executingCli = false; }
     $("command").value = "";
     syncExternal();
   };
