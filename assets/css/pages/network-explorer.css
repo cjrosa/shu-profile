@@ -2734,6 +2734,11 @@ body[data-platform="paloalto"] .vlan-badge {
   font: 600 10px/1.3 system-ui, sans-serif;
   cursor: default;
 }
+.cache-change { display:inline-block; font-size:10px; line-height:1.3; padding:1px 5px; border:1px solid var(--line); border-radius:4px; color:var(--muted); background:white; }
+.cache-change-new { color:#226b50; border-color:#bad7d1; background:#f0f8f6; }
+.cache-change-updated, .cache-change-refreshed { color:#855800; border-color:#e3ce9d; background:#fff8e8; }
+.cache-change-removed { color:#a32d2d; border-color:#dfbcbc; }
+.cache-previous { display:block; color:var(--muted); font-size:10px; margin-top:2px; }
 .browser-destination-preview { position:fixed; z-index:10000; max-width:min(330px, calc(100vw - 16px)); padding:8px 10px; border:1px solid var(--line); border-radius:8px; background:white; color:var(--ink); box-shadow:0 5px 18px #26395022; font-size:12px; pointer-events:auto; }
 .browser-destination-preview strong, .browser-destination-preview small { display:block; }
 .browser-destination-preview > div { display:flex; align-items:center; flex-wrap:wrap; gap:5px; }
@@ -3562,7 +3567,7 @@ body:not(.external-panel-page) > .toolbar {
     flex: 1;
     min-height: 0;
     grid-template-columns: 180px minmax(0, 1fr) var(--inspector-width, 260px);
-    gap: 10px;
+    gap: 6px;
     align-items: stretch;
   }
   body:not(.external-panel-page) > main.left-collapsed {
@@ -3916,12 +3921,17 @@ body:not(.external-panel-page) > .toolbar {
 }
 /* Subtle resize divider with a usable drag target. */
 body:not(.external-panel-page) .center {
-  gap: 6px;
+  gap: 2px;
 }
 .dock-resize {
-  height: 6px;
+  height: 4px;
   background: transparent;
   position: relative;
+}
+.dock-resize::before {
+  content: "";
+  position: absolute;
+  inset: -3px 0;
 }
 .dock-resize::after {
   content: "";
@@ -3948,9 +3958,9 @@ body:not(.external-panel-page) .center {
 .dock-resize::after {
   left: 50%;
   right: auto;
-  top: 2px;
-  width: 3px;
-  height: 3px;
+  top: 1px;
+  width: 2px;
+  height: 2px;
   border-radius: 50%;
   transform: translateX(-50%);
   background: #a7afb8;
@@ -3987,13 +3997,12 @@ body:not(.external-panel-page) .center {
   min-height: 24px;
 }
 .dock-resize {
-  margin-bottom: 5px;
+  margin-bottom: 0;
 }
-/* Frame the expanded dock beneath its shared tab baseline. */
+/* Each dock group frames its content; the tab strip has no outer side border. */
 #tool-overlay.canvas-tool-dock:not(.minimized) .dock-body {
-  border: 1px solid var(--line);
-  border-top: 0;
-  border-radius: 0 0 8px 8px;
+  border: 0;
+  border-radius: 0;
   overflow: hidden;
 }
 /* Keep example filter text visually secondary to entered filters. */
@@ -4776,19 +4785,24 @@ body[data-panel^="browser:"] .browser-tab {
     position: absolute;
     top: 0;
     bottom: 0;
-    width: 10px;
+    width: 6px;
     cursor: col-resize;
     touch-action: none;
     z-index: 20;
     border-radius: 5px;
   }
+  #inspector-divider::before {
+    content: "";
+    position: absolute;
+    inset: 0 -2px;
+  }
   #inspector-divider::after {
     content: "";
     position: absolute;
-    left: 4px;
+    left: 2px;
     top: 50%;
-    width: 3px;
-    height: 3px;
+    width: 2px;
+    height: 2px;
     border-radius: 50%;
     background: #a7b2bd;
     box-shadow:
@@ -8693,7 +8707,7 @@ body.welcome-open:not(.external-panel-page) > main > .center {
   padding: 3px 10px;
   border-top: 1px solid var(--line);
   background: #f5f8fa;
-  border-radius: 0 0 8px 8px;
+  border-radius: 0 0 11px 11px;
   box-sizing: border-box;
 }
 .canvas-status-bar #sim-status {

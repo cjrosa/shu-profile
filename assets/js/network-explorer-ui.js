@@ -679,10 +679,11 @@
       );
     });
   }
-  function table(rows, kind) {
+  function table(rows, kind, changes = false) {
     const values = Object.entries(rows || {});
     return values.length
       ? "<table><thead><tr>" +
+          (changes ? '<th>State</th>' : '') +
           (kind === "switch" ? "<th>VLAN</th>" : "") +
           "<th>" +
           (kind === "switch" ? "MAC address" : "IPv4 address") +
@@ -697,6 +698,7 @@
                 '<tr data-table-mac="' +
                 esc(v.mac || key) +
                 '" tabindex="0">' +
+                (changes ? '<td><span class="cache-change cache-change-' + v.change.toLowerCase() + '">' + esc(v.change) + '</span>' + (v.previous ? '<small class="cache-previous">Previously: ' + esc(v.previous) + '</small>' : '') + '</td>' : '') +
                 (kind === "switch"
                   ? "<td>" + esc(v.vlanLabel ?? (v.vlan || 1)) + "</td>"
                   : "") +
@@ -709,12 +711,25 @@
                   ? "<td>" + esc(v.interfaceName || v.interface) + "</td>"
                   : "") +
                 '<td class="table-expiry">' +
-                expiryMarkup(v.expiresAt) +
+                (v.change === 'Removed' ? '&mdash;' : expiryMarkup(v.expiresAt)) +
                 "</td></tr>",
             )
             .join("") +
           "</tbody></table>"
       : '<p class="hint">No learned entries.</p>';
+  }
+  function watchTable(r, d) {
+    const before = visibleTable(r.before, d) || {}, after = visibleTable(r.after, d) || {};
+    const rows = {};
+    for (const key of new Set([...Object.keys(after), ...Object.keys(before)])) {
+      const old = before[key], current = after[key];
+      const fields = ['mac', 'ip', 'port', 'interface', 'vlan'];
+      const updated = old && current && fields.some(field => old[field] !== current[field]);
+      const change = !old ? 'New' : !current ? 'Removed' : updated ? 'Updated' : current.expiresAt > old.expiresAt ? 'Refreshed' : 'Existing';
+      rows[key] = {...(current || old), change,
+        previous: updated ? (d.type === 'switch' ? old.port : old.mac + (old.interfaceName ? ' / ' + old.interfaceName : '')) : ''};
+    }
+    return '<div class="watch-table-evidence"><h3>' + (d.type === 'switch' ? 'MAC forwarding table' : 'ARP cache') + '</h3>' + table(rows, d.type, true) + '</div>';
   }
   function visibleTable(rows, d) {
     if (d.type === "router")
@@ -5800,10 +5815,10 @@
             routeRows(d, r.routingTable, r.selectedRoute) + '</div>'
           : "") +
         '<div class="watch-ospf-evidence">' + NetworkExplorerOSPFUI.snapshot(r,esc) + '</div>' +
-        (r.ospf ? "" : '<div class="watch-table-evidence"><h3>Table before this decision</h3>' + table(visibleTable(r.before, d), d.type) + '</div>') +
+        (r.ospf ? "" : watchTable(r, d)) +
         '<div class="decision">' +
         r.notes.map((n) => "<p>" + esc(n) + "</p>").join("") +
-        "</div>" + (r.ospf ? "" : '<div class="watch-table-evidence"><h3>Table after this decision</h3>' + table(visibleTable(r.after, d), d.type, r.clock) + '</div>') +
+        "</div>" +
         (r.outputs.length
           ? "<p><strong>Send through:</strong> " +
             r.outputs
@@ -9613,7 +9628,7 @@
   const placeDivider = () => {
     const r = $("right-panel").getBoundingClientRect(),
       m = workspace.getBoundingClientRect();
-    inspectorDivider.style.left = r.left - m.left - 10 + "px";
+    inspectorDivider.style.left = r.left - m.left - inspectorDivider.offsetWidth + "px";
     inspectorDivider.setAttribute("aria-valuenow", Math.round(r.width));
   };
   const sizeInspector = (width) => {
