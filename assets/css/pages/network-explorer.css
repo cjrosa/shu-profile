@@ -10620,3 +10620,27 @@ body[data-platform="paloalto"] #inspector .vlan-row { grid-template-columns:minm
 #network-settings .settings-select-menu button[aria-selected="true"] svg { visibility:visible; }
 #network-settings .settings-select-menu button:hover, #network-settings .settings-select-menu button:focus-visible { background:#edf3f9; outline:1px solid #9bb5c8; outline-offset:-1px; }
 #network-settings .settings-resource-categories { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:8px 16px; }
+
+/* Command mode shares the network search dropdown. */
+.network-search-filters[hidden] { display:none; }
+.network-command-result strong svg { width:16px; height:16px; flex:none; }
+.network-command-result:disabled { opacity:.45; cursor:default; }
+#network-search-dropdown.command-mode .network-search-count { font-size:10px; margin:0 4px 4px; }
+#network-search-dropdown .network-command-result { display:flex; align-items:center; gap:8px; padding:2px 7px; min-height:23px; line-height:19px; margin:0; border:0; border-radius:3px; font-size:12px; font-weight:400; }
+#network-search-dropdown .network-command-result .command-title { flex:1; text-align:left; }
+#network-search-dropdown .network-command-result small { margin:0; flex:none; font-size:10px; text-align:right; }
+#network-search-dropdown .network-command-result:focus { background:#4269b7; color:white; outline:none; }
+#network-search-dropdown .network-command-result:focus small { color:white; }
+.canvas-header-search.command-mode > svg { stroke-width:2; color:var(--ink); }
+#network-search-dropdown .command-recents-divider { border:0; border-top:1px solid var(--line); margin:3px 7px; }
+#network-search-dropdown .command-result-row { display:flex; align-items:center; border-radius:3px; }
+#network-search-dropdown .command-result-row .network-command-result { flex:1; min-width:0; }
+#network-search-dropdown .command-recents-divider + .command-result-row { border-top:0; margin-top:0; }
+#network-search-dropdown .command-row-action { display:grid; place-items:center; flex:0 0 23px; width:23px; min-height:23px; padding:3px; border:0; background:transparent; border-radius:3px; }
+#network-search-dropdown .command-row-action svg { width:16px; height:16px; }
+#network-search-dropdown .command-result-row:focus-within { background:#4269b7; color:white; }
+#network-search-dropdown .command-result-row:focus-within button, #network-search-dropdown .command-result-row:focus-within small { color:inherit; background:transparent; }
+
+#network-search-dropdown.command-mode .network-search-results { gap:0; align-content:start; }
+#network-search-dropdown.command-mode .network-search-results .network-command-result { padding:2px 7px; }
+#network-search-dropdown.command-mode .network-search-results .command-row-action { padding:3px; height:23px; }

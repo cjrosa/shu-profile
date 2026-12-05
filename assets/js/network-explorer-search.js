@@ -59,6 +59,7 @@ window.NetworkExplorerSearch = {
       '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m7 7 10 10M17 7 7 17"/></svg>';
     searchField.append(clearSearch);
     clearSearch.onclick = () => {
+      searchField.classList.remove('command-mode');
       searchInput.value = "";
       clearSearch.hidden = true;
       searchInput.focus();
@@ -103,6 +104,62 @@ window.NetworkExplorerSearch = {
     function refreshSearch() {
       const net = getNetwork();
       if (searchPanel.hidden) return;
+      const commands = window.NetworkExplorerCommands;
+      if (searchInput.value.trimStart().startsWith('>') && commands) {
+        searchField.classList.add('command-mode');
+        searchInput.value = searchInput.value.trimStart().slice(1).trimStart();
+      }
+      const commandMode = searchField.classList.contains('command-mode') && commands;
+      searchField.querySelector(':scope > svg').innerHTML = commandMode ? '<path d="m7 5 7 7-7 7"/>' : '<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>';
+      searchInput.placeholder = commandMode ? 'Type a command or setting' : 'Search devices, notes, incidents';
+      clearSearch.hidden = !commandMode && !searchInput.value;
+      searchPanel.classList.toggle('command-mode', !!commandMode);
+      filterBar.hidden = !!commandMode;
+      if (commandMode) {
+        const rows = commands.rows(searchInput.value);
+        searchResults.replaceChildren();
+        searchPanel.querySelector('[role=status]').textContent = rows.length + ' commands';
+        let previousGroup = null;
+        for (const row of rows) {
+          const button = document.createElement('button');
+          button.type = 'button'; button.disabled = !!row.disabled;
+          button.className = 'network-command-result';
+          const group = row.recent ? 'recently used' : 'other commands';
+          const groupLabel = group !== previousGroup ? group : '';
+          if (previousGroup === 'recently used' && group === 'other commands') {
+            const divider = document.createElement('hr');
+            divider.className = 'command-recents-divider';
+            searchResults.append(divider);
+          }
+          previousGroup = group;
+          button.innerHTML = '<span class="command-title">' + esc(row.label) + '</span><small>' + esc([row.value, groupLabel, row.choices ? 'Choose…' : ''].filter(Boolean).join(' · ')) + '</small>';
+          if (groupLabel) button.classList.add('command-group-start');
+          button.onclick = () => {
+            if (row.choices) {
+              commands.execute(row);
+              searchInput.value = '> '; searchInput.focus(); refreshSearch();
+            } else {
+              closeSearch(); commands.execute(row);
+            }
+          };
+          const wrapper = document.createElement('div');
+          wrapper.className = 'command-result-row';
+          wrapper.append(button);
+          const action = (label, paths, run) => {
+            const control = document.createElement('button');
+            control.type = 'button'; control.className = 'command-row-action';
+            control.setAttribute('aria-label', label); control.title = label;
+            control.innerHTML = '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + paths + '</svg>';
+            control.onclick = run; wrapper.append(control);
+          };
+          if (row.id.startsWith('setting:')) action('Open setting: ' + row.label.replace(/^Settings: /, ''), '<path d="m9 3 .5-1h5l.5 3 2 1 3-1 2 4-2 2v2l2 2-2 4-3-1-2 1-.5 3h-5L9 19l-2-1-3 1-2-4 2-2v-2L2 9l2-4 3 1Z"/><circle cx="12" cy="12" r="3"/>', () => { closeSearch(); commands.openSetting(row); });
+          if (row.recent) action('Remove from recent commands: ' + row.label, '<path d="m6 6 12 12M18 6 6 18"/>', () => { commands.forget(row.id); searchInput.focus(); refreshSearch(); });
+          searchResults.append(wrapper);
+        }
+        if (!rows.length) searchResults.textContent = 'No matching commands or settings.';
+        return;
+      }
+      commands?.reset();
       const terms = searchInput.value
         .trim()
         .toLowerCase()
@@ -278,6 +335,9 @@ window.NetworkExplorerSearch = {
       if (searchPanel.hidden) openSearch();
     };
     const searchKeys = (e) => {
+      if (e.key === 'Backspace' && e.target === searchInput && searchField.classList.contains('command-mode') && searchInput.selectionStart === 0 && searchInput.selectionEnd === 0) {
+        e.preventDefault(); searchField.classList.remove('command-mode'); window.NetworkExplorerCommands?.reset(); refreshSearch(); return;
+      }
       if (e.key === "Escape") {
         e.preventDefault();
         e.stopPropagation();
@@ -287,7 +347,7 @@ window.NetworkExplorerSearch = {
       } else if (e.key === "ArrowDown" || e.key === "ArrowUp") {
         e.preventDefault();
         if (searchPanel.hidden) openSearch();
-        const buttons = [...searchResults.querySelectorAll("button")],
+        const buttons = [...searchResults.querySelectorAll("button:not(:disabled)")],
           i = buttons.indexOf(document.activeElement);
         const next =
           i < 0
@@ -299,7 +359,7 @@ window.NetworkExplorerSearch = {
         buttons[next]?.focus();
       } else if (e.key === "Enter" && e.target === searchInput) {
         e.preventDefault();
-        searchResults.querySelector("button")?.click();
+        searchResults.querySelector("button:not(:disabled)")?.click();
       }
     };
     searchPanel.addEventListener("keydown", searchKeys);
