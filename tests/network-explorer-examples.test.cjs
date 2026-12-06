@@ -45,7 +45,7 @@ test('generated routed networks have separated device footprints after arrangeme
 test('campus triangle has three routers, seven switches, VLAN trunks and working DHCP/DNS/HTTP',()=>{
  const {network:n,clientId}=complex(Network),routers=n.devices.filter(d=>d.type==='router');
  assert.equal(routers.length,3);assert.equal(n.devices.filter(d=>d.type==='switch').length,7);
- assert.ok(routers.every(r=>r.ports.filter(p=>!p.parentPort).length===3));assert.ok(n.devices.every(d=>!d.watch));
+ assert.ok(routers.every(r=>r.ports.filter(p=>!p.parentPort).length===4));assert.ok(n.devices.every(d=>!d.watch));
  const transit=n.links.filter(l=>n.device(l.a).type==='router'&&n.device(l.b).type==='router');assert.equal(transit.length,3);
  assert.ok(routers.every(r=>transit.filter(l=>l.a===r.id||l.b===r.id).length===2));
  for(const l of transit){assert.equal(n.device(l.a).ports.find(p=>p.id===l.ap).prefix,30);assert.equal(n.device(l.b).ports.find(p=>p.id===l.bp).prefix,30);}

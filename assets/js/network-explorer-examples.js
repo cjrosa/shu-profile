@@ -21,7 +21,7 @@
   return {network:n,clientId:a.id};
  }
  function complex(Network){
-  const n=new Network(),add=(type,name,x,y)=>Object.assign(n.add(type,x,y,type==='router'?3:2),{name});
+  const n=new Network(),add=(type,name,x,y)=>Object.assign(n.add(type,x,y,type==='router'?4:2),{name});
   const r1=add('router','Client Router',300,240),r2=add('router','Services Router',580,240),r3=add('router','Web Router',450,430);
   const sw1=add('switch','Client Switch',110,240),sw2=add('switch','Services Switch',780,240),sw3=add('switch','Web Switch',640,430);
   const client=add('host','Browser Client',110,400),dhcp=add('host','DHCP Host',550,90),dns=add('host','DNS Host',810,90),web=add('host','Web Host',810,430);

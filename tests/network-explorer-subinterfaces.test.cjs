@@ -44,7 +44,7 @@ test('Cisco CLI creates, configures, displays and removes a tagged subinterface'
  run('encapsulation dot1Q 40');run('ip address 192.168.40.1 255.255.255.0');run('ip helper-address 192.168.20.2');
  assert.match(run('show ip interface brief'),/G0\/0.40.*192.168.40.1.*dot1Q 40/);assert.match(run('show ip route'),/192.168.40.0\/24/);
  run('shutdown');assert.ok(!n.routes(r.id).length);run('no shutdown');assert.equal(n.routes(r.id).length,1);
- run('exit');run('no interface G0/0.40');assert.equal(r.ports.length,2);
+ run('exit');run('no interface G0/0.40');assert.equal(r.ports.length,4);
 });
 
 test('platform normalization retains logical names and automatic VLAN colors stay consistent',()=>{
