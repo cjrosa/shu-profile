@@ -10767,6 +10767,26 @@ body[data-platform="paloalto"] #inspector .vlan-row { grid-template-columns:minm
 
 #terminal-panel #terminal-auto-hide { margin-left:4px; }
 #dock-tab-terminal > span { white-space:nowrap; }
+#tool-overlay .dock-tab-shell:has(#dock-tab-terminal.terminal-executing) {
+  background:#f8df9e;
+  color:#6f480b;
+}
+#tool-overlay #dock-tab-terminal.terminal-executing,
+#tool-overlay .dock-tab-shell:has(#dock-tab-terminal.terminal-executing) .heading-popout {
+  background:transparent;
+  color:#6f480b;
+}
+#tool-overlay .dock-header .dock-tab-shell { padding-right:2px; }
+#tool-overlay .dock-header .dock-tab-shell [role="tab"] {
+  padding:2px 6px;
+  min-height:26px;
+  gap:4px;
+}
+#tool-overlay .dock-header .dock-tab-shell .heading-popout {
+  padding:2px;
+  width:22px;
+  min-height:22px;
+}
 #dock-tab-terminal .terminal-wave-letter { display:inline-block; }
 #dock-tab-terminal.terminal-executing .terminal-wave-letter {
   animation:terminal-label-wave 1.6s ease-in-out infinite;
