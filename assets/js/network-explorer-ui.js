@@ -27,6 +27,7 @@
     messageTimer;
   let candidateBase = null;
   let linkedNetwork = null;
+  let autoHiddenTerminal = null;
   const refreshKey = 'network-explorer-refresh-v1:' + location.pathname;
   function setNetworkLink(id) {
     const url = new URL(location.href);
@@ -9514,6 +9515,16 @@
       if (form.dataset.restoreFocus === 'true' && document.activeElement === document.body && !document.querySelector('dialog[open]')) $('command').focus({preventScroll:true});
       delete form.dataset.restoreFocus;
     }
+    if (autoHiddenTerminal) {
+      const pending = autoHiddenTerminal;
+      if (pending.owner !== networkIdentity()) autoHiddenTerminal = null;
+      else if (!operations.entries.some(entry => pending.ids.has(entry.id) && entry.status === 'running')) {
+        autoHiddenTerminal = null;
+        requestAnimationFrame(() => {
+          if (pending.owner === networkIdentity()) openTool('terminal', true);
+        });
+      }
+    }
   }
   const syncTerminalAutoFit = () => {
     $('terminal-auto-fit').setAttribute('aria-checked', String(window.NetworkExplorerSettings.terminalAutoFit));
@@ -9543,11 +9554,14 @@
     $('terminal-scroll').scrollTop = $('terminal-scroll').scrollHeight;
     const externalScroll = externalPanels.get('terminal')?.host.querySelector('#terminal-scroll');
     if (externalScroll) externalScroll.scrollTop = externalScroll.scrollHeight;
+    const priorOperations = new Set(operations.entries.map(entry => entry.id));
     executingCli = true;
     try { safely(() => command(raw)); } finally { executingCli = false; }
     $("command").value = "";
     syncExternal();
-    if (window.NetworkExplorerSettings.terminalAutoHide) {
+    const submittedOperations = operations.entries.filter(entry => !priorOperations.has(entry.id) && entry.cli && entry.owner === networkIdentity() && entry.status === 'running');
+    if (window.NetworkExplorerSettings.terminalAutoHide && submittedOperations.length) {
+      autoHiddenTerminal = {owner:networkIdentity(), ids:new Set(submittedOperations.map(entry => entry.id))};
       const detached = externalPanels.get('terminal');
       if (detached) {
         externalPanels.delete('terminal');
