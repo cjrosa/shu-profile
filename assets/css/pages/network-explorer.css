@@ -2663,6 +2663,32 @@ body[data-platform="paloalto"] .vlan-badge {
 .external-examine {
   max-height: calc(100dvh - 150px);
 }
+body.external-panel-page[data-panel="examine"] {
+  display:flex;
+  flex-direction:column;
+  height:100dvh;
+  margin:0;
+  overflow:hidden;
+}
+.external-panel-page[data-panel="examine"] > .external-panel-header { flex:none; }
+.external-panel-page[data-panel="examine"] #external-content {
+  display:flex;
+  flex:1;
+  min-height:0;
+  min-width:0;
+  width:100%;
+  max-width:none;
+  margin:0;
+  padding:0;
+  box-sizing:border-box;
+}
+.external-panel-page[data-panel="examine"] .external-examine {
+  flex:1;
+  min-width:0;
+  min-height:0;
+  max-height:none;
+  border-radius:0;
+}
 #examine > .dialog-header,
 .external-examine > .dialog-header {
   flex: none;
@@ -10701,11 +10727,11 @@ body[data-platform="paloalto"] #inspector .vlan-row { grid-template-columns:minm
 #network-message-history article p button svg { width:14px; height:14px; flex:none; }
 #network-message-history article p button:disabled { opacity:.5; cursor:default; }
 #terminal-panel .terminal-help { display:flex; align-items:center; flex-wrap:wrap; column-gap:4px; }
-#terminal-panel #terminal-auto-fit { display:inline-flex; align-items:center; gap:4px; margin-left:auto; padding:1px 4px; min-height:19px; border:0; border-radius:3px; background:transparent; color:inherit; font:inherit; font-size:10px; line-height:17px; white-space:nowrap; }
-#terminal-auto-fit .terminal-auto-fit-track { width:24px; height:14px; border-radius:8px; background:#637080; position:relative; flex:none; }
-#terminal-auto-fit .terminal-auto-fit-track::after { content:''; position:absolute; width:10px; height:10px; top:2px; left:2px; border-radius:50%; background:white; }
-#terminal-auto-fit[aria-checked="true"] .terminal-auto-fit-track { background:var(--teal); }
-#terminal-auto-fit[aria-checked="true"] .terminal-auto-fit-track::after { left:12px; }
+#terminal-panel :is(#terminal-auto-fit, #terminal-auto-hide) { display:inline-flex; align-items:center; gap:4px; margin-left:auto; padding:1px 4px; min-height:19px; border:0; border-radius:3px; background:transparent; color:inherit; font:inherit; font-size:10px; line-height:17px; white-space:nowrap; }
+:is(#terminal-auto-fit, #terminal-auto-hide) .terminal-auto-fit-track { width:24px; height:14px; border-radius:8px; background:#637080; position:relative; flex:none; }
+:is(#terminal-auto-fit, #terminal-auto-hide) .terminal-auto-fit-track::after { content:''; position:absolute; width:10px; height:10px; top:2px; left:2px; border-radius:50%; background:white; }
+:is(#terminal-auto-fit, #terminal-auto-hide)[aria-checked="true"] .terminal-auto-fit-track { background:var(--teal); }
+:is(#terminal-auto-fit, #terminal-auto-hide)[aria-checked="true"] .terminal-auto-fit-track::after { left:12px; }
 #network-search-dropdown .command-shortcut { flex:none; margin-left:7px; padding:1px 4px; border:1px solid var(--line); border-radius:3px; background:#f7f9fb; color:var(--muted); font:10px/1.4 system-ui,sans-serif; white-space:nowrap; }
 #network-search-dropdown .command-result-row:focus-within .command-shortcut { background:transparent; color:inherit; border-color:currentColor; }
 #tool-overlay .dock-body #terminal-panel > h2 { padding:2px 8px; gap:6px; }
@@ -10738,3 +10764,20 @@ body[data-platform="paloalto"] #inspector .vlan-row { grid-template-columns:minm
 @media (prefers-reduced-motion:reduce) { #terminal-running span { animation:none; width:3ch; } }
 #terminal-panel #command-form.cli-needs-device #prompt::before { width:13px; height:13px; border-width:1px; font-size:10px; line-height:1; }
 #network-settings .terminal-font-preview { margin:8px 0 0; padding:10px; border:1px solid #303740; border-radius:5px; background:#0e1116; color:#c3ccd8; font-family:Consolas,monospace; font-size:var(--terminal-font-size,13px); line-height:1.5; white-space:pre-wrap; overflow-wrap:anywhere; }
+
+#terminal-panel #terminal-auto-hide { margin-left:4px; }
+#dock-tab-terminal > span { white-space:nowrap; }
+#dock-tab-terminal .terminal-wave-letter { display:inline-block; }
+#dock-tab-terminal.terminal-executing .terminal-wave-letter {
+  animation:terminal-label-wave 1.6s ease-in-out infinite;
+  animation-delay:calc(var(--letter-index) * 80ms);
+}
+@keyframes terminal-label-wave {
+  0%, 45%, 100% { transform:translateY(0); color:inherit; text-shadow:none; }
+  20% { transform:translateY(-5px); color:#a96908; text-shadow:0 0 8px #e7b44d88; }
+  32% { transform:translateY(2px); color:#a96908; text-shadow:none; }
+}
+@media (prefers-reduced-motion:reduce) {
+  #dock-tab-terminal.terminal-executing .terminal-wave-letter { animation:none; color:#a96908; }
+  #dock-tab-terminal.terminal-executing > span { text-decoration:underline dotted; text-underline-offset:4px; }
+}

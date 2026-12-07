@@ -8445,6 +8445,13 @@
       "</svg><span>" +
       tab.textContent +
       "</span>";
+    if (key === 'terminal') {
+      const label = tab.querySelector('span');
+      label.innerHTML = Array.from(label.textContent, (letter, index) =>
+        `<span class="terminal-wave-letter" style="--letter-index:${index}">${letter}</span>`).join('');
+      label.setAttribute('aria-hidden', 'true');
+      tab.setAttribute('aria-label', 'Terminal');
+    }
   }
   for (const key of dockKeys) {
     const tab = dockHeader.querySelector("#dock-tab-" + key),
@@ -9434,6 +9441,10 @@
     if (!form) return;
     const id = cliDevice()?.id;
     const busy = operations.entries.some(entry => entry.cli && entry.owner === networkIdentity() && entry.args[0] === id && entry.status === 'running');
+    const terminalBusy = operations.entries.some(entry => entry.cli && entry.owner === networkIdentity() && entry.status === 'running');
+    const terminalTab = $('dock-tab-terminal');
+    terminalTab?.classList.toggle('terminal-executing', terminalBusy);
+    terminalTab?.setAttribute('aria-label', terminalBusy ? 'Terminal — command executing' : 'Terminal');
     const wasHidden = form.hidden;
     if (busy && !wasHidden) form.dataset.restoreFocus = String(form.contains(document.activeElement));
     form.hidden = busy;
@@ -9447,12 +9458,14 @@
   }
   const syncTerminalAutoFit = () => {
     $('terminal-auto-fit').setAttribute('aria-checked', String(window.NetworkExplorerSettings.terminalAutoFit));
+    $('terminal-auto-hide').setAttribute('aria-checked', String(window.NetworkExplorerSettings.terminalAutoHide));
     syncExternal();
   };
   syncTerminalAutoFit();
   $('terminal-auto-fit').onclick = () => window.NetworkExplorerSettings.setTerminalAutoFit(!window.NetworkExplorerSettings.terminalAutoFit);
+  $('terminal-auto-hide').onclick = () => window.NetworkExplorerSettings.setTerminalAutoHide(!window.NetworkExplorerSettings.terminalAutoHide);
   document.addEventListener('network-settings-change', event => {
-    if (event.detail?.name === 'terminalAutoFit') syncTerminalAutoFit();
+    if (['terminalAutoFit','terminalAutoHide'].includes(event.detail?.name)) syncTerminalAutoFit();
   });
   $("command-form").onsubmit = (e) => {
     e.preventDefault();
@@ -9475,6 +9488,17 @@
     try { safely(() => command(raw)); } finally { executingCli = false; }
     $("command").value = "";
     syncExternal();
+    if (window.NetworkExplorerSettings.terminalAutoHide) {
+      const detached = externalPanels.get('terminal');
+      if (detached) {
+        externalPanels.delete('terminal');
+        detached.window.close();
+        detached.onDock();
+      }
+      closeTool();
+      if (window.NetworkExplorerSettings.terminalAutoFit)
+        requestAnimationFrame(() => window.NetworkExplorerViewport?.fit());
+    }
   };
   $("add-host").innerHTML =
     '<svg viewBox="-42 -35 84 72" aria-hidden="true">' +

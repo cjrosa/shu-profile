@@ -4,6 +4,14 @@
   const key = 'network-explorer.settings.onlyUsedResources';
   let onlyUsedResources = false;
   let terminalAutoFit = false;
+  let terminalAutoHide = false;
+  try { terminalAutoHide = localStorage.getItem('network-explorer.terminalAutoHide') === 'true'; } catch (_) {}
+  function setTerminalAutoHide(enabled) {
+    terminalAutoHide = !!enabled;
+    let saved = true;
+    try { localStorage.setItem('network-explorer.terminalAutoHide', String(terminalAutoHide)); } catch (_) { saved = false; }
+    document.dispatchEvent(new CustomEvent('network-settings-change', {detail:{name:'terminalAutoHide',saved}}));
+  }
   try { terminalAutoFit = localStorage.getItem('network-explorer.terminalAutoFit') === 'true'; } catch (_) {}
   function setTerminalAutoFit(enabled) {
     terminalAutoFit = !!enabled;
@@ -39,6 +47,7 @@
   }
   window.NetworkExplorerSettings = { get onlyUsedResources() { return onlyUsedResources; },
     get terminalAutoFit() { return terminalAutoFit; }, setTerminalAutoFit,
+    get terminalAutoHide() { return terminalAutoHide; }, setTerminalAutoHide,
     get showPeer() { return showPeer; },
     get snapToGrid() { return snapToGrid; }, setSnapToGrid,
     snapCoordinate(value) {
@@ -131,6 +140,13 @@
     const applyTerminalFont = () => document.documentElement.style.setProperty('--terminal-font-size', preferences.terminalFontSize + 'px');
     dialog.querySelector('.settings-empty').insertAdjacentHTML('beforebegin', '<section class="settings-row" data-category="Terminal"><h4 id="settings-terminal-auto-fit-title">Terminal: Auto-fit on execute</h4><label class="certificate-toggle"><input id="settings-terminal-auto-fit" type="checkbox" role="switch" aria-labelledby="settings-terminal-auto-fit-title"><span class="certificate-switch" aria-hidden="true"></span><span>Fit the whole network into the canvas before executing a CLI command.</span></label></section>');
     const autoFitInput = dialog.querySelector('#settings-terminal-auto-fit');
+    dialog.querySelector('.settings-empty').insertAdjacentHTML('beforebegin', '<section class="settings-row" data-category="Terminal"><h4 id="settings-terminal-auto-hide-title">Terminal: Auto-hide on execute</h4><label class="certificate-toggle"><input id="settings-terminal-auto-hide" type="checkbox" role="switch" aria-labelledby="settings-terminal-auto-hide-title"><span class="certificate-switch" aria-hidden="true"></span><span>Hide the terminal after submitting a command to view packet activity. Output remains available when you reopen it.</span></label></section>');
+    const autoHideInput = dialog.querySelector('#settings-terminal-auto-hide');
+    autoHideInput.checked = terminalAutoHide;
+    autoHideInput.onchange = () => setTerminalAutoHide(autoHideInput.checked);
+    document.addEventListener('network-settings-change', event => {
+      if(event.detail?.name === 'terminalAutoHide') autoHideInput.checked = terminalAutoHide;
+    });
     autoFitInput.checked = terminalAutoFit;
     autoFitInput.onchange = () => setTerminalAutoFit(autoFitInput.checked);
     document.addEventListener('network-settings-change', event => {
