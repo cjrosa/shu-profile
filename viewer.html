@@ -226,14 +226,30 @@
     if (tool) {
       const frame = document.getElementById('tool-frame');
       const toolUrl = new URL(tool, location.href);
+      const isNetworkExplorer = toolUrl.pathname.endsWith('/cs339/network_explorer.html');
+      if (isNetworkExplorer) {
+        toolUrl.hash = location.hash;
+        if (performance.getEntriesByType('navigation')[0]?.type === 'reload')
+          toolUrl.searchParams.set('__viewerReload', '1');
+        window.addEventListener('hashchange', () => {
+          frame.contentWindow.postMessage({type:'network-explorer-open', hash:location.hash}, toolUrl.protocol === 'file:' ? '*' : toolUrl.origin);
+        });
+      }
       for (const key of ['chapter', 'scene']) {
         if (params.has(key)) toolUrl.searchParams.set(key, params.get(key));
       }
       // Keep the visible viewer URL current when the embedded explorer navigates.
       window.addEventListener('message', event => {
-        if (event.source !== frame.contentWindow || event.origin !== location.origin ||
+        if (event.source !== frame.contentWindow || (event.origin !== location.origin && !(location.protocol === 'file:' && event.origin === 'null')) ||
             toolUrl.origin !== location.origin) return;
         const data = event.data;
+        if (isNetworkExplorer && data?.type === 'network-explorer-navigation' &&
+            typeof data.hash === 'string' && (data.hash === '' || /^#network=example(?:-[a-z0-9-]+)?$/.test(data.hash))) {
+          const url = new URL(location.href);
+          url.hash = data.hash;
+          history.replaceState(history.state, '', url.href);
+          return;
+        }
         if (!data || !Number.isInteger(data.chapter) || !Number.isInteger(data.scene)) return;
         const isLLM = toolUrl.pathname.endsWith('/ai100/llm_explorer.html') && data.type === 'llm-explorer-navigation';
         const isRNN = toolUrl.pathname.endsWith('/ai100/nlp_rnn_visualizer.html') && data.type === 'rnn-visualizer-navigation';

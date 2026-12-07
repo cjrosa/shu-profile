@@ -292,5 +292,13 @@
     },
     true,
   );
-  show(true, false);
+  show(!window.NetworkExplorerStartup?.(), false);
+  window.addEventListener('hashchange', () => {
+    if (window.NetworkExplorerStartup?.(false)) show(false, false);
+  });
+  window.addEventListener('message', e => {
+    if (e.source !== window.parent || (e.origin !== location.origin && !(location.protocol === 'file:' && e.origin === 'null')) || e.data?.type !== 'network-explorer-open' || typeof e.data.hash !== 'string') return;
+    if (!/^#network=example(?:-[a-z0-9-]+)?$/.test(e.data.hash)) return;
+    location.hash = e.data.hash;
+  });
 })();

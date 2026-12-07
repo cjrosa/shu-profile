@@ -26,6 +26,16 @@
     examined = false,
     messageTimer;
   let candidateBase = null;
+  let linkedNetwork = null;
+  const refreshKey = 'network-explorer-refresh-v1:' + location.pathname;
+  function setNetworkLink(id) {
+    const url = new URL(location.href);
+    url.hash = id ? 'network=' + encodeURIComponent(id) : '';
+    history.replaceState(null, '', url);
+    linkedNetwork = id ? net : null;
+    if (window.parent !== window)
+      window.parent.postMessage({type:'network-explorer-navigation',hash:url.hash}, location.protocol === 'file:' ? '*' : location.origin);
+  }
   let ospfPaused = false;
   let refreshTroubleshooting = () => {};
   let refreshOperations = () => {}, operationReplay = null, operationReplayDetail = 'key';
@@ -5181,6 +5191,7 @@
     NetworkExplorerStatus.render($("sim-status"), { active, paused });
   }
   function render({ background = false, refreshInspector = true } = {}) {
+    if (linkedNetwork && linkedNetwork !== net) setNetworkLink(null);
     $("canvas-title").dataset.networkTitle = net.title || "Network canvas";
     if (!document.body.classList.contains("welcome-open")) $("canvas-title").textContent = net.title || "Network canvas";
     if (!operationReplay) refreshTroubleshooting();
@@ -7347,10 +7358,11 @@
       const result = load();
       if (net !== previous) {
         if (!preserveLayout) NetworkExplorerExamples.arrange(net);
+        setNetworkLink(id);
         render();
         fitOpenedNetwork();
         document.dispatchEvent(new CustomEvent("network-recent-record", {
-          detail: { name: NetworkExplorerActions.examples[id].title, data: net.save() },
+          detail: { name: NetworkExplorerActions.examples[id].title, exampleId:id, data: net.save() },
         }));
       }
       return result;
@@ -9852,6 +9864,9 @@
       render();
       fitOpenedNetwork();
       recordHistory(before, "Open recent network");
+      const recentName = String(e.detail.name || '').replace(/^\d+\.\s*/, '');
+      const exampleId = e.detail.exampleId || Object.keys(NetworkExplorerActions.examples).find(id => NetworkExplorerActions.examples[id].title === recentName);
+      if (exampleId && Object.hasOwn(NetworkExplorerActions.examples, exampleId)) setNetworkLink(exampleId);
       e.detail.opened = true;
     } catch (err) {
       say(err.message);
@@ -9914,4 +9929,35 @@
     }
   });
   drawSubnetClouds();
+  // Persist configuration and layout, never an in-flight simulation queue.
+  const rememberLoadedNetwork = () => {
+    try {
+      sessionStorage.setItem(refreshKey, JSON.stringify({hash:location.hash,data:net.save()}));
+    } catch (_) { /* Storage can be unavailable in private/restricted browsers. */ }
+  };
+  window.addEventListener('pagehide', rememberLoadedNetwork);
+  window.addEventListener('beforeunload', rememberLoadedNetwork);
+  window.NetworkExplorerStartup = (restore = true) => {
+    const id = new URLSearchParams(location.hash.slice(1)).get('network');
+    const url = new URL(location.href), viewerReload = url.searchParams.get('__viewerReload') === '1';
+    if (viewerReload) { url.searchParams.delete('__viewerReload'); history.replaceState(null, '', url); }
+    if (restore && (viewerReload || performance.getEntriesByType('navigation')[0]?.type === 'reload')) {
+      try {
+        const saved = JSON.parse(sessionStorage.getItem(refreshKey) || 'null');
+        if (saved && saved.hash === location.hash) {
+          net = new NetworkExplorer.Network(saved.data);
+          linkedNetwork = id ? net : null;
+          selected = null;
+          render();
+          fitOpenedNetwork();
+          return true;
+        }
+      } catch (_) { /* Fall back to the built-in link or welcome screen. */ }
+    }
+    if (id && Object.hasOwn(NetworkExplorerActions.examples, id)) {
+      NetworkExplorerActions.run(id);
+      return true;
+    }
+    return false;
+  };
 })();
