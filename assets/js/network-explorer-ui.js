@@ -856,6 +856,7 @@
                 esc(r.nextHop || "Direct") +
                 "</td><td>" +
                 esc(d.ports.find((p) => p.id === r.port)?.name || "-") +
+                (chosen ? '<span class="route-match-check" role="img" aria-label="Selected route" title="Selected route"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg></span>' : '') +
                 "</td>" +
                 (editableRows
                   ? "<td>" +
@@ -5583,6 +5584,30 @@
       : d.ip === value || d.ports.some(p => p.ip === value));
     return matches.map(d => '<span class="frame-device-pill" tabindex="0" data-frame-device="' + esc(d.id) + '"><span class="mention-glyph">' + noteTargetIcon(d.id) + '</span><span>' + esc(d.name) + '</span></span>').join('');
   }
+  function formatWatchAddresses(root) {
+    const walker = document.createTreeWalker(root, NodeFilter.SHOW_TEXT);
+    const nodes = [];
+    while (walker.nextNode()) {
+      if (!walker.currentNode.parentElement.closest('.watch-address,[data-frame-device],svg,button,input,textarea,script,style')) nodes.push(walker.currentNode);
+    }
+    for (const node of nodes) {
+      const pattern = /\b(?:[\da-f]{2}:){5}[\da-f]{2}\b|\b(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?\b/gi;
+      const matches = [...node.textContent.matchAll(pattern)];
+      if (!matches.length) continue;
+      const fragment = document.createDocumentFragment();
+      let offset = 0;
+      for (const match of matches) {
+        fragment.append(node.textContent.slice(offset, match.index));
+        const address = document.createElement('span');
+        address.className = 'watch-address';
+        address.textContent = match[0];
+        fragment.append(address);
+        offset = match.index + match[0].length;
+      }
+      fragment.append(node.textContent.slice(offset));
+      node.replaceWith(fragment);
+    }
+  }
   function watchAddressPills(root) {
     // Decorate all watch table types, including application-provided evidence.
     // Keep the actual address/port text intact; subnet prefixes are not hosts.
@@ -5619,9 +5644,9 @@
         : "") +
       '"><span>' +
       esc(name) +
-      "</span><code>" +
+      "</span><div class=\"frame-value-row\"><code>" +
       esc(value) +
-      "</code>" + frameAddressPill(value, key) + "</div>";
+      "</code>" + frameAddressPill(value, key) + "</div></div>";
     const ethernet =
       cell("Destination MAC", frame.dst, "dst") +
       cell("Source MAC", frame.src, "src") +
@@ -5730,6 +5755,39 @@
       "</div></article>"
     );
   }
+  function watchLpmDetails(report) {
+    const destination = report.frame?.dip || report.target;
+    const binary = ip => {
+      const octets = String(ip || '').split('.');
+      return octets.length === 4 && octets.every(n => /^\d+$/.test(n) && +n <= 255)
+        ? octets.map(n => (+n).toString(2).padStart(8, '0')).join('') : null;
+    };
+    const target = binary(destination);
+    if (!target) return '';
+    const line = (label, bits, prefix, compare) => '<div class="lpm-bit-line"><span class="lpm-bit-label">' + esc(label) + '</span>' + [...bits].map((bit, i) => '<span title="Bit ' + (i + 1) + (i < prefix && compare && bit !== compare[i] ? ': prefix mismatch' : i >= prefix ? ': host bit ignored' : ': matching prefix bit') + '" class="lpm-bit' + (i >= prefix ? ' host' : compare && bit !== compare[i] ? ' mismatch' : '') + (i && i % 8 === 0 ? ' octet-start' : '') + (i === prefix ? ' boundary' : '') + '">' + bit + '</span>').join('') + '<span class="lpm-decimal">' + bits.match(/.{8}/g).map(octet => parseInt(octet, 2)).join('.') + '</span></div>';
+    const rows = (report.routingTable || []).map(route => {
+      const bits = binary(route.network), prefix = Number(route.prefix);
+      if (!bits || !Number.isInteger(prefix) || prefix < 0 || prefix > 32) return '';
+      const matches = target.slice(0, prefix) === bits.slice(0, prefix);
+      const selected = report.selectedRoute;
+      const chosen = selected && route.network === selected.network && route.prefix === selected.prefix && route.nextHop === selected.nextHop && route.type === selected.type;
+      const ruler = '<div class="lpm-bit-line lpm-ruler"><span class="lpm-bit-label">Bit position</span>' + Array.from({length:32}, (_, i) => '<span class="lpm-bit' + (i && i % 8 === 0 ? ' octet-start' : '') + (i < prefix && target[i] !== bits[i] ? ' mismatch' : '') + '">' + (i + 1) + '</span>').join('') + '<span class="lpm-decimal">Decimal</span></div>';
+      return '<section class="lpm-route"><strong>' + esc(route.network + '/' + prefix) + ' — ' + (chosen ? '<svg class="lpm-selected-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg>Selected match' : !route.active ? 'Inactive route' : matches ? 'Matches' : 'Does not match') + '</strong><div class="lpm-bit-scroll" tabindex="0" role="region" aria-label="Binary prefix comparison">' + ruler + line('Destination', target, prefix, bits) + line('Route', bits, prefix, target) + '</div></section>';
+    }).join('');
+    const heading = 'Longest-prefix match · bit comparison';
+    const wave = Array.from(heading, (letter, i) => '<span class="lpm-wave-letter" style="--letter-index:' + i + '">' + (letter === ' ' ? '&nbsp;' : esc(letter)) + '</span>').join('');
+    return '<details class="watch-lpm"><summary aria-label="' + esc(heading) + '"><svg class="lpm-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><svg class="lpm-info-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 11v6m0-10v1"/></svg><span aria-hidden="true">' + wave + '</span></summary><p>Destination: ' + esc(destination) + '. Among eligible matching routes, the longest prefix wins. Equal-length matches use route preference and metric.</p>' + rows + '<p class="hint">Blue: prefix bits · Green: ignored host bits · Red: differing prefix bits. The dark boundary marks the prefix length.</p></details>';
+  }
+  function watchDevicePill(d) {
+    return '<span class="frame-device-pill" tabindex="0" data-frame-device="' + esc(d.id) + '"><span class="mention-glyph">' + noteTargetIcon(d.id) + '</span><span>' + esc(d.name) + '</span></span>';
+  }
+  function watchOriginCommand(r) {
+    const operation = operations.entries.find(e => e.id === r.operationId && e.owner === networkIdentity());
+    if (!operation || !['ping', 'traceroute'].includes(operation.method)) return '';
+    const source = (staged?.trial || net).device(operation.args[0]);
+    const name = operation.method === 'ping' ? 'ping' : source?.os === 'linux' ? 'traceroute' : 'tracert';
+    return '<div class="evidence">' + (source ? watchDevicePill(source) + ' ' : '') + '<span class="frame-device-pill"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="m5 5 7 7-7 7m9 0h6"/></svg><code>' + esc(name + ' ' + operation.args[1]) + '</code></span>' + frameAddressPill(operation.args[1], 'dip') + '</div>';
+  }
   function frameComparison(r, d) {
     const outgoing = d.type !== 'switch' ? r.outgoingFrames || [] : [];
     const relation = o => NetworkExplorerWatch.frameRelationship(d, r.contextFrame || r.frame, o.frame, r.nat);
@@ -5738,7 +5796,7 @@
     const separate = outgoing.filter(o => relation(o) !== 'forwarded' && !paired.includes(o));
     const portName = id => d.ports.find(p => p.id === id)?.name || id;
     const incoming = r.frame ? frameHeaderCard(r.frame, 'Incoming' + (r.ingress ? ' - ' + portName(r.ingress) : ''), null)
-      : r.contextFrame ? '' : '<div class="evidence">' + esc(r.target ? 'Destination: ' + r.target : 'Local event') + '</div>';
+      : r.contextFrame ? '' : watchOriginCommand(r) || '<div class="evidence">' + esc(r.target ? 'Destination: ' + r.target : 'Local event') + '</div>';
     const messages = {
       released: ['Waiting packet released', 'The ARP reply supplies the next-hop MAC address. A separate IPv4 packet was waiting for this mapping; it is now encapsulated in a new Ethernet frame. The ARP reply is not converted into this packet.'],
       resolution: ['Neighbor resolution started', 'The IPv4 packet waits while this separate ARP request asks for the next-hop MAC address. The ARP request is not a rewritten version of the IPv4 packet.'],
@@ -5791,7 +5849,7 @@
       const mixed = [r.frame, ...(r.outgoingFrames || []).map(o => o.frame)].some(frame => frame && NetworkExplorerWatch.protocolCategory(frame) !== key);
       const released = key === 'arp' && (r.outgoingFrames || []).some(o => o.frame.type === 'IPv4');
       const waiting = (r.waitingPackets || []).filter(w => NetworkExplorerWatch.protocolCategory(w.packet) === key);
-      const pending = waiting.map(w => '<div class="frame-causal-explanation"><strong>Waiting for neighbor resolution</strong><p>' + esc(d.name + ' is holding this packet for transmission on ' + (d.ports.find(p => p.id === w.port)?.name || w.port) + '. The next-hop MAC address for ' + w.nextHop + ' is not yet known. An ARP request has been sent; this packet remains queued and has not been transmitted. Once the mapping is learned, it can be encapsulated in a new Ethernet frame and released.') + '</p></div>').join('');
+      const pending = waiting.map(w => '<div class="frame-causal-explanation"><strong>Waiting for neighbor resolution</strong><p>' + watchDevicePill(d) + esc(' is holding this packet for transmission on ' + (d.ports.find(p => p.id === w.port)?.name || w.port) + '. The next-hop MAC address for ' + w.nextHop) + ' ' + frameAddressPill(w.nextHop, 'dip') + ' is not yet known. An ARP request has been sent; this packet remains queued and has not been transmitted. Once the mapping is learned, it can be encapsulated in a new Ethernet frame and released.</p></div>').join('');
       return pending + frameComparison(scoped, d) + (released ? '<p class="hint">The learned MAC releases waiting IP traffic. Its packet details appear in the corresponding ICMP, TCP, or UDP tab when that category is watched.</p>' : '') +
         (key === 'arp' ? take('.watch-table-evidence') : '') +
         (mixed ? '' : take('.decision'));
@@ -5935,7 +5993,7 @@
         (r.firewall ? '<section class="firewall-examine ' + r.firewall.action + '"><h3>Firewall: ' + r.firewall.action.toUpperCase() + '</h3><p>' + esc(NetworkExplorerFirewall.describe(r.firewall)) + '</p><p>Rule: ' + esc(r.firewall.rule) + (r.firewall.state ? ' &middot; State: ' + esc(r.firewall.state) : '') + '</p></section>' : "") +
         (r.routingTable
           ? '<div class="watch-routing-evidence"><h3>Routing decision</h3>' +
-            routeRows(d, r.routingTable, r.selectedRoute) + '</div>'
+            routeRows(d, r.routingTable, r.selectedRoute) + watchLpmDetails(r) + '</div>'
           : "") +
         '<div class="watch-ospf-evidence">' + NetworkExplorerOSPFUI.snapshot(r,esc) + '</div>' +
         (r.ospf ? "" : watchTable(r, d)) +
@@ -5951,6 +6009,7 @@
           : "");
     if (!appWatch && !watchApp) buildWatchPerspectives(d, r);
     watchAddressPills($('examine-body'));
+    formatWatchAddresses($('examine-body'));
     syncWatchAdvance();
     setSimulationStatus({ active: true, paused: true, examining: true });
     if (externalPanels.has("examine")) {
