@@ -56,8 +56,10 @@
   }
   function adoptTrafficNetwork(next) {
     const identity = networkIdentity();
+    const keepLink = linkedNetwork === net;
     for(const [id,state] of Object.entries(net.echo||{})){if(next.echo?.[id]){next.echo[id].selected=state.selected;next.echo[id].ui=state.ui;for(const t of state.threads){const other=next.echo[id].threads.find(x=>x.id===t.id);if(other)other.breakpoints=t.breakpoints;}}}
     net = terminalSessions.adopt(net, next);
+    if (keepLink) linkedNetwork = net;
     networkIdentities.set(net, identity);
   }
   const editHistory = new NetworkExplorerHistory.History(100);
@@ -4434,6 +4436,7 @@
       }
     });
     bindPortGlow(host);
+    if (key === 'examine') bindWatchPillLocate(host);
     if (key === 'operations') bindOperationReferencePreview(host);
     host.addEventListener("pointerover", (e) =>
       e.target.id !== "browser-url" && highlightTableDevice(e.target.closest("[data-table-mac], [data-frame-device]")),
@@ -4599,6 +4602,14 @@
     if (e.target.closest('[data-frame-device]')) highlightTableDevice(e.relatedTarget?.closest?.('[data-frame-device]'));
   });
   $('examine').addEventListener('close', () => highlightTableDevice(null));
+  function bindWatchPillLocate(root) {
+    for (const type of ['pointerover', 'focusin']) root.addEventListener(type, e => {
+      const pill = e.target.closest('[data-frame-device]');
+      if (!pill || pill.contains(e.relatedTarget)) return;
+      revealDevice(pill.dataset.frameDevice);
+    });
+  }
+  bindWatchPillLocate($('examine'));
   function noteTarget(id) {
     return net.device(id) || applications().find((a) => a.id === id);
   }
@@ -5567,10 +5578,38 @@
     const mac = ['src','dst','sha','tha'].includes(key);
     if (!mac && !['sip','dip','tip'].includes(key)) return '';
     if (!value || ['00:00:00:00:00:00','ff:ff:ff:ff:ff:ff','0.0.0.0','255.255.255.255'].includes(String(value).toLowerCase())) return '';
-    const matches = net.devices.filter(d => mac
+    const matches = (staged?.trial || net).devices.filter(d => mac
       ? d.ports.some(p => p.mac?.toLowerCase() === String(value).toLowerCase())
       : d.ip === value || d.ports.some(p => p.ip === value));
-    return matches.map(d => '<span class="frame-device-pill" data-frame-device="' + esc(d.id) + '"><span class="mention-glyph">' + noteTargetIcon(d.id) + '</span><span>' + esc(d.name) + '</span></span>').join('');
+    return matches.map(d => '<span class="frame-device-pill" tabindex="0" data-frame-device="' + esc(d.id) + '"><span class="mention-glyph">' + noteTargetIcon(d.id) + '</span><span>' + esc(d.name) + '</span></span>').join('');
+  }
+  function watchAddressPills(root) {
+    // Decorate all watch table types, including application-provided evidence.
+    // Keep the actual address/port text intact; subnet prefixes are not hosts.
+    for (const cell of root.querySelectorAll('tbody td')) {
+      const seen = new Set([...cell.querySelectorAll('[data-frame-device]')].map(p=>p.dataset.frameDevice));
+      const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+      const values=[];
+      while(walker.nextNode()) {
+        if(walker.currentNode.parentElement.closest('[data-frame-device],button'))continue;
+        const text=walker.currentNode.textContent;
+        for(const match of text.matchAll(/\b(?:[\da-f]{2}:){5}[\da-f]{2}\b|\b(?:\d{1,3}\.){3}\d{1,3}\b/gi)) {
+          if(text[match.index+match[0].length]==='/')continue;
+          values.push(match[0]);
+        }
+      }
+      const pills=document.createElement('span');
+      pills.className='watch-address-pills';
+      for(const value of values) {
+        const template=document.createElement('template');
+        template.innerHTML=frameAddressPill(value,value.includes(':')?'src':'sip');
+        for(const pill of template.content.children) {
+          if(seen.has(pill.dataset.frameDevice))continue;
+          seen.add(pill.dataset.frameDevice);pills.append(pill.cloneNode(true));
+        }
+      }
+      if(pills.children.length)cell.append(pills);
+    }
   }
   function frameHeaderCard(frame, label, peer) {
     const cell = (name, value, key) =>
@@ -5853,7 +5892,7 @@
     $("examine-watch-status").textContent = $("examine-watch").checked
       ? "On"
       : "Off";
-    $("examine-title").textContent = r.title;
+    $("examine-title").innerHTML = '<span class="frame-device-pill watch-title-device" tabindex="0" data-frame-device="' + esc(d.id) + '"><span class="mention-glyph">' + noteTargetIcon(d.id) + '</span><span>' + esc(d.name) + '</span></span><span class="watch-title-separator"> - </span><span>' + esc(r.title) + '</span>';
     if (r.nat)
       document
         .querySelector('#devices [data-device="' + r.device + '"] .nat-badge')
@@ -5863,15 +5902,12 @@
         );
     $("examine-device").textContent = appWatch
       ? appLabel(appType) +
-        " on " +
-        d.name +
         (r.action === "request"
           ? " - request submitted"
           : " - message delivered")
-      : d.name +
-        (r.ingress
-          ? " · arriving on " + d.ports.find((p) => p.id === r.ingress).name
-          : " · originating event");
+      : (r.ingress
+          ? "Frame arriving on " + (d.ports.find((p) => p.id === r.ingress)?.name || r.ingress)
+          : "Originating event");
     $("examine-body").innerHTML = appWatch
       ? applicationEvidence(r)
       : frameComparison(r, d) +
@@ -5914,6 +5950,7 @@
             "</p>"
           : "");
     if (!appWatch && !watchApp) buildWatchPerspectives(d, r);
+    watchAddressPills($('examine-body'));
     syncWatchAdvance();
     setSimulationStatus({ active: true, paused: true, examining: true });
     if (externalPanels.has("examine")) {

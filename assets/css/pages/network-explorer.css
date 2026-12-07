@@ -818,15 +818,15 @@ footer {
 }
 [data-table-mac]:hover,
 [data-table-mac]:focus {
-  background: #e1f2ee;
+  background: #e8f2ff;
   outline: none;
 }
 .node.table-highlight {
-  filter: drop-shadow(0 0 5px #e7a52c);
+  filter: drop-shadow(0 0 5px #508bd1);
 }
 .node.table-highlight .device-body {
-  fill: #fff1c9;
-  stroke: #d99516;
+  fill: #e8f2ff;
+  stroke: #397ac2;
   stroke-width: 2;
 }
 .inspector-section-heading {
@@ -1300,26 +1300,26 @@ body.external-panel-page {
 }
 .external-panel-header {
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   flex-wrap: wrap;
-  gap: 16px;
+  gap: 8px;
   margin: 0;
-  padding: 22px;
+  padding: 7px 12px;
   background: white;
   border-bottom: 1px solid var(--line);
 }
 .external-panel-heading {
   display: flex;
-  gap: 14px;
-  align-items: flex-start;
+  gap: 8px;
+  align-items: center;
   flex: 1;
-  min-width: 200px;
+  min-width: 0;
 }
 .external-panel-heading > svg {
-  flex: 0 0 38px;
-  width: 38px;
-  height: 38px;
+  flex: 0 0 22px;
+  width: 22px;
+  height: 22px;
   fill: none;
   stroke: var(--teal);
   stroke-width: 1.5;
@@ -1327,22 +1327,19 @@ body.external-panel-page {
   stroke-linejoin: round;
 }
 .external-panel-heading h1 {
-  font-size: 21px;
-  margin: 3px 0 6px;
-}
-.external-panel-heading p {
-  font-size: 12px;
-  line-height: 1.6;
+  font-size: 15px;
+  line-height: 1.3;
   margin: 0;
 }
-.external-eyebrow {
-  color: var(--teal);
-  font-size: 10px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
+.external-panel-heading p {
+  display: none;
 }
+.external-eyebrow {
+  display: none;
+}
+.external-panel-header > button { flex-shrink:0; padding:4px 9px; min-height:28px; font-size:12px; line-height:1.3; }
 .external-panel-page #external-content {
-  margin: 20px auto;
+  margin: 10px auto;
   padding: 0 20px 20px;
   max-width: 740px;
 }
@@ -2734,6 +2731,10 @@ body[data-platform="paloalto"] .vlan-badge {
   font: 600 10px/1.3 system-ui, sans-serif;
   cursor: default;
 }
+.watch-address-pills { display:flex; flex-wrap:wrap; align-items:center; gap:3px; margin-top:2px; }
+#examine-title .watch-title-device { font:inherit; padding:2px 9px; gap:6px; margin:0; vertical-align:middle; }
+#examine-title .watch-title-device svg { width:24px; height:24px; }
+#examine-title .watch-title-separator { color:var(--muted); font-weight:400; }
 .cache-change { display:inline-block; font-size:10px; line-height:1.3; padding:1px 5px; border:1px solid var(--line); border-radius:4px; color:var(--muted); background:white; }
 .cache-change-new { color:#226b50; border-color:#bad7d1; background:#f0f8f6; }
 .cache-change-updated, .cache-change-refreshed { color:#855800; border-color:#e3ce9d; background:#fff8e8; }
@@ -9410,7 +9411,7 @@ body:not(.external-panel-page) #left-panel > .unified-palette {
     animation: none;
   }
 }
-/* Keep selection consistent with the amber inventory hover highlight. */
+/* Amber identifies the selected device; transient hover previews use blue. */
 .node.selected:not(.table-highlight) .device-body {
   fill: #fff1c9;
   stroke: #d99516;
@@ -10386,17 +10387,17 @@ body[data-platform="paloalto"] #inspector .vlan-row { grid-template-columns:minm
 .external-panel-page[data-panel="operations"] .external-panel-header { flex:none; }
 .external-panel-page[data-panel="operations"] #external-content { flex:1; min-height:0; width:100%; max-width:none; padding:8px; margin:0; box-sizing:border-box; }
 /* Inventory hover uses the same amber cue as ARP-cache hover. */
-#canvas .inventory-highlight { filter: drop-shadow(0 0 5px #e7a52c); }
-#canvas .node.inventory-highlight .device-body,
+#canvas .inventory-highlight:not(.selected) { filter: drop-shadow(0 0 5px #508bd1); }
+#canvas .node.inventory-highlight:not(.selected) .device-body,
 #canvas .application-node.inventory-highlight > rect:not(.application-hit) {
-  fill: #fff1c9;
-  stroke: #d99516;
+  fill: #e8f2ff;
+  stroke: #397ac2;
   stroke-width: 2;
 }
 
 .inventory-attention-ring circle {
   fill: none;
-  stroke: #d99516;
+  stroke: #397ac2;
   stroke-width: 2.5px;
   vector-effect: non-scaling-stroke;
   transform-box: fill-box;
