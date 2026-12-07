@@ -1706,6 +1706,14 @@
     tip.addEventListener('pointerenter', () => clearTimeout(hideTimer));
     tip.addEventListener('pointerleave', leave);
     tip.addEventListener('focusout', leave);
+    const locatePill = e => {
+      const pill = e.target.closest('[data-port-device]');
+      if (!pill || pill.contains(e.relatedTarget)) return;
+      clearTimeout(hideTimer);
+      revealDevice(pill.dataset.portDevice);
+    };
+    tip.addEventListener('pointerover', locatePill);
+    tip.addEventListener('focusin', locatePill);
     tip.addEventListener('click', e => {
       const pill = e.target.closest('[data-port-device]');
       if (!pill) return;
