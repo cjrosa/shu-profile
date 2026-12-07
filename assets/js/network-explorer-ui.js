@@ -4693,6 +4693,7 @@
           (target ? target.y : "") +
           '" data-note-title="' +
           esc(n.title?.trim() || "Note") +
+          '" data-note-command-device="' + esc(n.target || '') +
           '" data-note-tags="' +
           esc(JSON.stringify(n.tags || [])) +
           '" data-note-mentions="' +
@@ -4755,6 +4756,17 @@
   document.addEventListener("note-device-navigate", (e) =>
     navigateNoteDevice(e.detail),
   );
+  document.addEventListener('note-device-hover', e => {
+    const target=noteTarget(e.detail);
+    if(!target)return;
+    svg.dispatchEvent(new CustomEvent('network-locate',{detail:target}));
+    svg.dispatchEvent(new CustomEvent('network-highlight',{detail:{id:target.host||target.id}}));
+  });
+  document.addEventListener('note-command-fill', e => {
+    const d=net.device(e.detail.device)||cliDevice();
+    if(!d){openTool('terminal',true);$('command').value=e.detail.command;focusVisibleCommand();return;}
+    window.NetworkExplorerMessageContext.activate(d.id,e.detail.command);
+  });
   function bindNoteMentions(n) {
     const input = $("note-text"),
       wrap = document.createElement("div"),
@@ -4943,11 +4955,13 @@
           "</span>";
         b.title = "Select " + match.label.slice(1);
         const id = match.id;
+        b.dataset.deviceId = id;
         b.onclick = () => navigateNoteDevice(id);
         preview.append(b);
         remaining = remaining.slice(index + match.label.length);
       }
       if (!n.text) preview.textContent = "Add a note?";
+      window.NetworkExplorerNoteCommands.render(preview,n.target);
     };
     let editing = !n.text;
     const showMode = () => {
@@ -7317,6 +7331,13 @@
       return result;
     });
   }
+  for (const [key,title] of NetworkExplorerFinalExam.lessons) registerExample('example-final-'+key,()=>{
+    if ((net.devices.length || net.applicationDrafts.length) && !confirm('Replace this network with Final Exam: '+title+'?')) return;
+    discard();candidateBase=null;
+    const lesson=NetworkExplorerFinalExam.create(NetworkExplorer.Network,NetworkExplorerExamples,key);
+    net=lesson.network;selected=lesson.clientId;subnetMode='all';examined=false;
+    cancelConnect();openInspector();render();
+  },true);
   registerExample("example-dhcp", () => {
     if (
       (net.devices.length || net.applicationDrafts.length) &&

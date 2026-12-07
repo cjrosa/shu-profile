@@ -62,6 +62,9 @@
         "Three routers, VLAN trunks, DHCP relay, DNS and web browsing.",
     },
   };
+  for (const [key,title,description] of root.NetworkExplorerFinalExam.lessons) {
+    examples['example-final-'+key]={title,description};
+  }
   root.NetworkExplorerActions = {
     examples,
     register: (id, handler) => handlers.set(id, handler),

@@ -120,18 +120,19 @@
         "example-complex",
       ],
     ],
+    ["Final Exam", NetworkExplorerFinalExam.lessons.map(l=>'example-final-'+l[0])],
     ["Special Applications", ["example-echo-tcp", "example-echo-udp"]],
     ["Security", ["example-https", "example-firewall", "example-security-encrypt", "example-security-harden", "example-security-detect", "example-security-prevent", "example-dos", "example-arp-protected"]],
   ];
   for (const [name, ids] of exampleGroups) {
-    if (name === "Special Applications") {
+    if (name === "Final Exam") {
       const separator = document.createElement("hr");
       separator.className = "welcome-example-divider";
       $("welcome-examples").append(separator);
     }
     const group = document.createElement("details");
     group.className = "welcome-example-group";
-    group.open = name === "Basic";
+    group.open = name === "Basic" || name === "Final Exam";
     const summary = document.createElement("summary");
     summary.textContent = name + " (" + ids.length + ")";
     group.append(summary);
@@ -144,7 +145,7 @@
       b.dataset.action = id;
 
       b.innerHTML =
-        '<svg class="welcome-example-art" viewBox="0 0 96 68" aria-hidden="true">' + exampleArt[id] + '</svg>' +
+        '<svg class="welcome-example-art" viewBox="0 0 96 68" aria-hidden="true">' + exampleArt[NetworkExplorerFinalExam.lessons.find(l=>'example-final-'+l[0]===id)?.[3] || id] + '</svg>' +
         "<span>" +
         "<strong>" +
         source.title +
