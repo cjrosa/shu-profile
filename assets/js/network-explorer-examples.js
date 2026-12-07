@@ -105,7 +105,13 @@
  function arrange(n,mode=n.layoutMode||'auto'){
   if(!['auto','hierarchical','radial'].includes(mode))throw Error('Invalid layout mode.');
   n.layoutMode=mode;
-  const hierarchical=mode==='hierarchical'||mode==='auto'&&!n.devices.some(d=>d.type==='router')&&n.devices.filter(d=>d.type==='switch').length>1;
+  // Trees (including a single switch or a routed tree) read best in tiers.
+  // Keep radial placement for meshes; count cycles per connected component.
+  const parents=new Map(n.devices.map(d=>[d.id,d.id]));
+  const root=id=>{while(parents.get(id)!==id)id=parents.get(id);return id;};
+  let cyclic=false;
+  for(const link of n.links){const a=root(link.a),b=root(link.b);if(a===b)cyclic=true;else parents.set(a,b);}
+  const hierarchical=mode==='hierarchical'||mode==='auto'&&!cyclic;
   const routers=n.devices.filter(d=>d.type==='router'),placed=new Set(),groups=[];
   if(routers.length){routers.forEach((r,i)=>{const angle=routers.length===3?(-150+i*120)*Math.PI/180:2*Math.PI*i/routers.length-Math.PI/2;const v={x:Math.cos(angle),y:Math.sin(angle)};r.x=1000+180*v.x;r.y=850+180*v.y;placed.add(r.id);groups.push({root:r,v});});}
   else if(n.devices.length){const root=n.devices.find(d=>d.type==='switch')||n.devices[0];Object.assign(root,{x:600,y:180});placed.add(root.id);groups.push({root,v:{x:0,y:1}});}
@@ -168,9 +174,11 @@
     if(clear(p)){app.d[app.key]=p;found=true;break;}
    }
   }
-  const noteSlots=new Map();
+  const noteSlots=new Map();let generalNote=0;
+  const noteBottom=Math.max(120,...n.devices.map(d=>d.y+170),...apps.map(a=>a.d.y+a.d[a.key].y+120));
   for(const note of n.notes){
-    const parts=String(note.target||'').split(':'),d=n.device(parts.at(-1));if(!d)continue;
+    const parts=String(note.target||'').split(':'),d=n.device(parts.at(-1));
+    if(!d){note.x=180+(generalNote%6)*100;note.y=noteBottom+Math.floor(generalNote++/6)*85;continue;}
     const offset=parts.length>1?(d[parts[0]==='dhcp'?'applicationOffset':parts[0]+'Offset']||{x:150,y:0}):{x:0,y:0};
     const slot=noteSlots.get(note.target)||0;noteSlots.set(note.target,slot+1);
     note.x=d.x+offset.x+65+(slot%3)*38;note.y=d.y+offset.y-65-Math.floor(slot/3)*42;

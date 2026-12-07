@@ -1920,7 +1920,7 @@
     $("devices")
       .querySelectorAll(".device-watch-eye")
       .forEach((eye) => {
-        const name = eye.parentNode.querySelector("text");
+        const name = eye.parentNode.querySelector(":scope > text");
         eye.setAttribute(
           "transform",
           "translate(" +
@@ -2970,6 +2970,8 @@
     };
   }
   function avoidConnectionLabels() {
+    if (!svg.getBoundingClientRect().width) return;
+    const labelObstacles=[];
     const curves = [
         ...net.links.map(cablePath),
         ...applications()
@@ -3004,6 +3006,7 @@
       if (!d) continue;
       const texts = [...node.querySelectorAll(":scope > text")];
       if (!texts.length) continue;
+      texts.forEach(t=>t.removeAttribute('transform'));
       const scale = isApp ? 0.6 : 1,
         boxes = texts.map((t) => t.getBBox()),
         box = {
@@ -3052,6 +3055,7 @@
           "translate(" + shift[0] / scale + "," + shift[1] / scale + ")",
         ),
       );
+      labelObstacles.push({left:d.x+box.x+shift[0]-6,right:d.x+box.x+box.w+shift[0]+6,top:d.y+box.y+shift[1]-5,bottom:d.y+box.y+box.h+shift[1]+5});
       const eye = node.querySelector(
         isApp ? ".application-watch-eye" : ".device-watch-eye",
       );
@@ -3077,6 +3081,16 @@
           );
         }
       }
+    }
+    // Port names belong outside the device name/subtitle block, not over it.
+    for(const label of svg.querySelectorAll('.cable-labels text')){
+      label.removeAttribute('transform');
+      const b=label.getBBox();let dy=0;
+      for(const obstacle of labelObstacles){
+        if(b.x<obstacle.right&&b.x+b.width>obstacle.left&&b.y+dy<obstacle.bottom&&b.y+b.height+dy>obstacle.top)
+          dy=obstacle.bottom+5-b.y;
+      }
+      if(dy)label.setAttribute('transform','translate(0,'+dy+')');
     }
   }
   function drawApplications() {
@@ -7314,7 +7328,10 @@
   });
   function fitOpenedNetwork() {
     // Wait for the welcome screen to close and the canvas layout to settle.
-    requestAnimationFrame(() => window.NetworkExplorerViewport?.fit());
+    requestAnimationFrame(() => {
+      avoidConnectionLabels();
+      window.NetworkExplorerViewport?.fit();
+    });
   }
   function registerExample(id, load, preserveLayout = false) {
     NetworkExplorerActions.register(id, () => {
@@ -7337,7 +7354,7 @@
     const lesson=NetworkExplorerFinalExam.create(NetworkExplorer.Network,NetworkExplorerExamples,key);
     net=lesson.network;selected=lesson.clientId;subnetMode='all';examined=false;
     cancelConnect();openInspector();render();
-  },true);
+  });
   registerExample("example-dhcp", () => {
     if (
       (net.devices.length || net.applicationDrafts.length) &&

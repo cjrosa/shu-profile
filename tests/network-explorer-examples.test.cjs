@@ -68,12 +68,12 @@ test('direct connection has two static Windows hosts and bidirectional reachabil
  assert.deepEqual(new Network(n.save()).save(),n.save());
 });
 
-test('star layout surrounds a switch and keeps attached services and notes nearby',()=>{
+test('explicit radial layout surrounds a switch and keeps attached services and notes nearby',()=>{
  const n=new Network(),sw=n.add('switch');
  for(let i=0;i<4;i++){const h=n.add('host');n.connect(sw.id,'p'+i,h.id,'p0');}
  const h=n.devices[1];n.configureDnsServer(h.id,{enabled:true,records:[]});
  n.notes=[{id:'note1',target:h.id,x:9000,y:9000},{id:'note2',target:'dns:'+h.id,x:9000,y:9000}];
- arrange(n);
+ arrange(n,'radial');
  assert.ok(n.devices.some(d=>d.x<sw.x));assert.ok(n.devices.some(d=>d.x>sw.x));
  assert.ok(n.devices.some(d=>d.y<sw.y));assert.ok(n.devices.some(d=>d.y>sw.y));
  assert.ok(Math.hypot(h.dnsOffset.x,h.dnsOffset.y)<=160);

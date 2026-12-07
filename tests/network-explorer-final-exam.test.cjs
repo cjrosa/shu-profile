@@ -5,6 +5,20 @@ const examples=require('../assets/js/network-explorer-examples.js');
 const review=require('../assets/js/network-explorer-final-exam.js');
 const make=key=>review.create(Network,examples,key);
 function drain(n){let steps=0;while(n.queue.length){n.next();assert.ok(++steps<2000);}return n.results.at(-1);}
+for(const key of ['lan','routing','ttl','vlans'])test(key+' auto layout uses tiers and keeps notes close',()=>{
+ const {network:n}=make(key);const links=structuredClone(n.links);
+ examples.arrange(n,'auto');const positions=n.devices.map(d=>[d.x,d.y]);
+ assert.deepEqual(n.links,links);
+ for(const note of n.notes.filter(note=>note.target)){
+  const d=n.device(note.target);assert.ok(Math.hypot(note.x-d.x,note.y-d.y)<160);
+ }
+ examples.arrange(n,'hierarchical');assert.deepEqual(n.devices.map(d=>[d.x,d.y]),positions);
+ if(key==='lan'){
+  const sw=n.devices.find(d=>d.type==='switch'),hosts=n.devices.filter(d=>d.type==='host');
+  assert.ok(hosts.every(h=>h.y>sw.y));assert.equal(new Set(hosts.map(h=>h.y)).size,1);
+  assert.ok(n.notes.find(note=>!note.target).y>Math.max(...hosts.map(h=>h.y)));
+ }
+});
 for(const [key] of review.lessons)test(key+' saves and reloads with notes and no dynamic routing',()=>{
  const {network:n,clientId}=make(key);const restored=new Network(n.save());
  assert.ok(restored.device(clientId));assert.deepEqual(restored.save(),n.save());
