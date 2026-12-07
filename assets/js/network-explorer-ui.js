@@ -7003,6 +7003,9 @@
     $("devices")
       .querySelectorAll(".connection-drop-target")
       .forEach((el) => el.classList.remove("connection-drop-target"));
+    if (dropped && Math.hypot(e.clientX - dropped.pressX, e.clientY - dropped.pressY) <= 5) {
+      focusVisibleCommand();
+    }
     if (!cableGesture || !endpoint) return;
     const target = document
       .elementFromPoint(e.clientX, e.clientY)
@@ -8167,10 +8170,20 @@
     refreshDock();
     $("dock-tab-" + activeTool)?.focus();
   }
+  function focusVisibleCommand() {
+      const doc = externalPanels.get("terminal")?.window.document || document;
+      const form = doc.getElementById("command-form");
+      const input = doc.getElementById("command");
+      if (!input || form?.hidden || !input.getClientRects().length) return;
+      const scroll = doc.getElementById("terminal-scroll");
+      if (scroll) scroll.scrollTop = scroll.scrollHeight;
+      input.focus({preventScroll:true});
+  }
   function openTool(key, pinned = false) {
     clearTimeout(toolCloseTimer);
     if (externalPanels.has(key)) {
       if (pinned) externalPanels.get(key).window.focus();
+      if (key === "terminal") focusVisibleCommand();
       return;
     }
     dockLayout.activate(key);
@@ -8180,6 +8193,7 @@
     toolOverlay.hidden = false;
     toolOverlay.setAttribute("aria-label", "Network tools dock");
     refreshDock();
+    if (key === "terminal") focusVisibleCommand();
   }
   function scheduleToolClose() {}
   toolOverlay.onpointerenter = () => clearTimeout(toolCloseTimer);
@@ -8395,7 +8409,6 @@
   const dockTabs = Object.fromEntries(dockKeys.map(key => [key, $("dock-tab-" + key)]));
   for (const key of dockKeys) dockTabs[key].onclick = () => {
     openTool(key, true);
-    if (key === "terminal" && cliDevice()) $("command").focus({preventScroll:true});
   };
   const dockControls = document.createElement("div");
   dockControls.className = "dock-controls";
