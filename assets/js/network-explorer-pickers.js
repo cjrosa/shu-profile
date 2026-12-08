@@ -117,6 +117,8 @@ window.NetworkExplorerPickers = {
         "dns",
         "web",
         "browser",
+        "mailserver",
+        "mailclient",
         "echo",
         "generator",
         "nmap",

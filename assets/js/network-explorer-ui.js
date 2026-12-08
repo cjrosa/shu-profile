@@ -100,7 +100,7 @@
     "watch",
     "watchDecisions",
     "applicationWatch",
-    "dnsWatch",
+    "dnsWatch", "mailserverWatch", "mailclientWatch", "mailserverWatchPoints", "mailclientWatchPoints", "mailserverOffset", "mailclientOffset",
     "webWatch",
     "browserWatch",
     "applicationOffset",
@@ -2733,7 +2733,7 @@
             .map(
               (r) =>
                 "<tr><td><code>" +
-                esc(r.address) +
+                esc(r.records?.map(x=>x.type==="MX"?x.preference+" "+x.exchange:x.address).join(", ")||r.address) +
                 "</code><small>" +
                 esc(r.clientMac) +
                 "</small><small>" +
@@ -2758,6 +2758,8 @@
       browser:windowFrame+'<rect x="-19" y="-4" width="12" height="18" rx="2" fill="#c6dfee" stroke="#96b6cc"/><path d="M-2-2h20M-2 3h16M-2 8h19M-2 13h11" stroke="#7799b1" stroke-width="1.6"/>',
       echo:windowFrame+'<path d="M-17-1h30m-5-5 5 5-5 5M17 12h-30m5-5-5 5 5 5" stroke="#547c9b" stroke-width="2.5"/><circle cx="-18" cy="-1" r="2" fill="#a1bfd3" stroke="none"/>',
       nmap:'<circle cx="-3" cy="-3" r="20" fill="#e6f1f8"/><circle cx="-3" cy="-3" r="13" stroke="#a3bed1"/><circle cx="-3" cy="-3" r="6" stroke="#a3bed1"/><path d="M-3-23v40M-23-3h40" stroke="#b7cedd"/><path d="M-3-3 10-17" stroke="#527c9c" stroke-width="2.5"/><circle cx="5" cy="-11" r="3" fill="#638caa" stroke="#fff"/><path d="m12 13 12 12" stroke="#4e708a" stroke-width="6"/>',
+      mailserver:windowFrame+'<rect x="-19" y="-3" width="38" height="24" rx="3" fill="#dbe9f3"/><path d="m-19-3 19 15L19-3M-19 21l13-11m25 11L6 10"/>',
+      mailclient:windowFrame+'<rect x="-19" y="-3" width="38" height="24" rx="3" fill="#f3f8fc"/><path d="m-19-3 19 15L19-3"/><path d="M12-12h11m-4-4 4 4-4 4"/>',
       spoofer:windowFrame+'<path d="M-19 0h14l5 10 6-20 7 10h8" stroke="#ac5c50" stroke-width="2.5"/><path d="m-14 15 5-4m17-17 5-4"/>',
       generator:windowFrame+'<path d="M-19 5h38M-12-5v21M0-5v21M12-5v21" stroke="#d0e1ed"/><path d="M-20 8h7l4-10 7 17 6-12 5 5h11" stroke="#527c9c" stroke-width="2.5"/>',
       ids:'<path d="M0-23 21-15v15c0 13-12 20-21 25C-9 20-21 13-21 0v-15Z" fill="#dbe9f3"/><path d="M0-17 15-11v12c0 9-8 15-15 19-7-4-15-10-15-19v-12Z" fill="#f3f8fc" stroke="#a4bfd1"/><path d="M-14 0h8l4-8 5 16 4-8h7" stroke="#577e9b" stroke-width="2"/>'
@@ -2771,6 +2773,7 @@
       ids: { x: 100, y: 90 },
       dhcp: { x: 110, y: -85 },
       dns: { x: -110, y: -85 },
+      mailserver: { x: 110, y: -100 }, mailclient: { x: -110, y: 100 },
       web: { x: 110, y: 85 },
       browser: { x: -110, y: 85 },
       echo: { x: 0, y: -100 },
@@ -2779,7 +2782,7 @@
       spoofer: { x: 0, y: -110 },
     })[type];
   const appLabel = (type) =>
-      type === "arpInspection" ? "ARP Inspection" : type === "spoofer" ? "ARP Spoofer" : type === "firewall" ? "Firewall" : type === "ids" ? "IDS/IPS" : type === "generator" ? "Traffic Generator" : type === "nmap" ? "Nmap" : type === "echo" ? "Echo" : type === "web"
+      type === "mailserver" ? "Email Server" : type === "mailclient" ? "Email Client" : type === "arpInspection" ? "ARP Inspection" : type === "spoofer" ? "ARP Spoofer" : type === "firewall" ? "Firewall" : type === "ids" ? "IDS/IPS" : type === "generator" ? "Traffic Generator" : type === "nmap" ? "Nmap" : type === "echo" ? "Echo" : type === "web"
         ? "Web Server"
         : type === "browser"
           ? "Browser"
@@ -2885,7 +2888,7 @@
   function appGlyph(type) {
     if(type === "arpInspection")return '<g fill="none" stroke="#4e8880" stroke-width="2.5" stroke-linejoin="round"><path fill="#edf7f4" d="M0-24 22-15v16C22 15 10 23 0 27-10 23-22 15-22 1v-16Z"/><path d="m-12 0 8 8L13-10"/></g>';
     if(type === "firewall") return '<g transform="scale(.65)">'+NetworkExplorerFirewallUI.glyph()+"</g>";
-    return ['dhcp','dns','web','browser','echo','nmap','generator','spoofer','ids'].includes(type) ? richApplicationGlyph(type) : applicationGlyph;
+    return ['dhcp','dns','web','browser','echo','nmap','generator','spoofer','ids','mailserver','mailclient'].includes(type) ? richApplicationGlyph(type) : applicationGlyph;
   }
   function applications() {
     return [
@@ -2895,7 +2898,7 @@
       ...net.devices
         .filter((d) => d.type === "host")
         .flatMap((d) =>
-          ["dhcp", "dns", "web", "browser", "echo", "nmap", "generator", "spoofer"]
+          ["dhcp", "dns", "web", "browser", "echo", "nmap", "generator", "spoofer", "mailserver", "mailclient"]
             .filter((t) => d[appKey(t)])
             .map((type) => {
               const offset = d[appOffsetKey(type)];
@@ -2933,7 +2936,7 @@
     if (!watchMenu.matches(":popover-open")) $("watch").click();
   }
   function hostApplications(d) {
-    const types = ["dhcp", "dns", "web", "browser", "echo", "nmap", "generator", "spoofer"].filter((t) => d[appKey(t)]);
+    const types = ["dhcp", "dns", "web", "browser", "echo", "nmap", "generator", "spoofer", "mailserver", "mailclient"].filter((t) => d[appKey(t)]);
     return (
       '<div class="small-heading inspector-section-heading">Applications</div>' +
       (types.length
@@ -3418,7 +3421,7 @@
         "<span>" +
         esc(d.name) +
         "</span></button></p>" +
-        (a.type === "spoofer" ? NetworkExplorerArpSecurityUI.attackPanel(net,d,esc) : a.type === "generator" ? generatorPanel(d) : a.type === "nmap" ? nmapPanel(d) : a.type === "echo" ? NetworkExplorerEchoUI.markup(net,d,esc) : ["web", "browser"].includes(a.type)
+        (["mailserver","mailclient"].includes(a.type) ? NetworkExplorerMailUI.markup(net,d,a.type,esc) : a.type === "spoofer" ? NetworkExplorerArpSecurityUI.attackPanel(net,d,esc) : a.type === "generator" ? generatorPanel(d) : a.type === "nmap" ? nmapPanel(d) : a.type === "echo" ? NetworkExplorerEchoUI.markup(net,d,esc) : ["web", "browser"].includes(a.type)
           ? webPanel(d, a.type)
           : a.type === "dns"
             ? dnsPanel(d)
@@ -3429,7 +3432,14 @@
       $("application-host").onclick = () => {
         navigateNoteDevice(d.id);
       };
-      if(a.type === "spoofer") NetworkExplorerArpSecurityUI.bindAttack($('inspector'),net,d,{
+      if(["mailserver","mailclient"].includes(a.type)) NetworkExplorerMailUI.bind($('inspector'),net,d,a.type,{
+        styleSelect:styleInspectorSelect,
+        configure:c=>mutate(()=>net.configureMail(d.id,c,a.type)),
+        run:(action,value)=>safely(()=>{releaseOspfStage();if(candidateBase||staged)throw Error('Finish the current exchange and commit candidate changes first.');if(action==='send')net.sendMail(d.id,value);else if(action==='read')net.readMail(d.id,value);else if(action==='delete')net.deleteMail(d.id,value);else net.refreshMail(d.id);running=true;stage();render();}),
+        clear:()=>mutate(()=>net.clearMail(d.id)),refresh:()=>render(),
+        deliver:job=>safely(()=>{releaseOspfStage();if(candidateBase||staged||running)throw Error('Continue or finish the current exchange first.');net.deliverMail(d.id,job);running=true;stage();render();})
+      });
+      else if(a.type === "spoofer") NetworkExplorerArpSecurityUI.bindAttack($('inspector'),net,d,{
         styleSelect:styleInspectorSelect,
         run:c=>safely(()=>{releaseOspfStage();if(candidateBase||staged)throw Error('Finish the current exchange and commit candidate changes first.');net.configureSpoofer(d.id,c);net.spooferControl(d.id,'start');running=true;stage();render();}),
         stop:()=>safely(()=>{net.spooferControl(d.id,'stop');if(staged)staged.trial.spooferControl(d.id,'stop');render();}),
@@ -3464,7 +3474,8 @@
             d.name +
             " and remove its configuration?",
           () => {
-            if(a.type === "spoofer"){delete d.spooferServer;delete d.spooferOffset;delete d.spooferWatch;net.reset();}
+            if(["mailserver","mailclient"].includes(a.type)){delete d[a.type+'Server'];delete d[a.type+'Offset'];delete d[a.type+'Watch'];delete d[a.type+'WatchPoints'];if(a.type==='mailserver')delete net.mailStore[d.id];else delete net.mailViews[d.id];net.reset();}
+            else if(a.type === "spoofer"){delete d.spooferServer;delete d.spooferOffset;delete d.spooferWatch;net.reset();}
             else if(a.type === "generator"){delete d.generatorServer;delete d.generatorOffset;net.reset();}
             else if(a.type === "nmap"){delete d.nmapServer;delete d.nmapWatch;delete d.nmapOffset;net.reset();}
             else if(a.type === "echo"){delete d.echoServer;delete d.echoWatch;delete d.echoOffset;net.reset();}
@@ -3503,54 +3514,11 @@
   }
 
   function dnsPanel(d) {
-    return (
-      '<label class="examine-watch-control dns-enable"><input type="checkbox" role="switch" id="dns-enabled" ' +
-      (d.dnsServer.enabled ? "checked" : "") +
-      '><span class="watch-switch-track" aria-hidden="true"></span><span>Enable DNS server</span></label><div class="small-heading inspector-section-heading">A records' +
-      dhcpAction("Add DNS record", "M12 4v16M4 12h16", 'id="dns-add-record"') +
-      '</div><div id="dns-records">' +
-      d.dnsServer.records
-        .map(
-          (r, i) =>
-            '<details class="dns-record"><summary><svg class="dns-record-type" viewBox="0 0 24 24" role="img" aria-label="A record"><rect x="2" y="2" width="20" height="20" rx="4"/><path d="m7 17 5-10 5 10M9 13h6"/></svg><span class="dns-record-summary">' +
-            esc(r.name) +
-            "<small>" +
-            esc(r.address) +
-            " &middot; TTL " +
-            r.ttl +
-            's</small></span><svg class="dns-record-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></summary>' +
-            dnsEditor(r, i) +
-            "</details>",
-        )
-        .join("") +
-      '</div><p class="hint">Local A records only. Unknown names return NXDOMAIN.</p>'
-    );
+    return '<label class="examine-watch-control dns-enable"><input type="checkbox" role="switch" id="dns-enabled" '+(d.dnsServer.enabled?'checked':'')+'><span class="watch-switch-track" aria-hidden="true"></span><span>Enable DNS server</span></label><div class="small-heading inspector-section-heading">A / MX records'+dhcpAction('Add DNS record','M12 4v16M4 12h16','id="dns-add-record"')+'</div><div id="dns-records">'+d.dnsServer.records.map((r,i)=>'<details class="dns-record"><summary><strong>'+esc(r.type||'A')+'</strong><span class="dns-record-summary">'+esc(r.name)+'<small>'+esc(r.type==='MX'?r.preference+' '+r.exchange:r.address)+' &middot; TTL '+r.ttl+'s</small></span></summary>'+dnsEditor(r,i)+'</details>').join('')+'</div><p class="hint">MX names a mail exchanger, not an IP. Lower preference is tried first. Add an A record for each exchanger. Null MX: preference 0, exchange &quot;.&quot;.</p>';
   }
-  function dnsEditor(r = {}, index = -1) {
-    return (
-      '<form class="dns-record-form" data-index="' +
-      index +
-      '"><label>Name<input name="name" placeholder="server.example" value="' +
-      esc(r.name || "") +
-      '" required></label><label>IPv4 address<input name="address" placeholder="192.168.1.20" value="' +
-      esc(r.address || "") +
-      '" required></label><div class="dns-record-footer"><label>TTL (seconds)<input name="ttl" type="number" min="1" max="86400" value="' +
-      (r.ttl ?? 120) +
-      '" required></label><div class="dhcp-pool-actions dns-record-actions"><button type="submit" class="section-expand" aria-label="Save DNS record" title="Save DNS record"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 3h13l4 4v14H3V3h1ZM7 3v6h9V3M7 21v-8h10v8"/></svg></button>' +
-      dhcpAction(
-        "Cancel DNS changes",
-        "M6 6l12 12M18 6 6 18",
-        "data-dns-cancel",
-      ) +
-      (index >= 0
-        ? dhcpAction(
-            "Delete DNS record",
-            "M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14",
-            "data-dns-delete",
-          )
-        : "") +
-      "</div></div></form>"
-    );
+  function dnsEditor(r={},index=-1) {
+    const mx=r.type==='MX';
+    return '<form class="dns-record-form" data-index="'+index+'"><label>Record type<select name="type"><option value="A" '+(!mx?'selected':'')+'>A - IPv4 address</option><option value="MX" '+(mx?'selected':'')+'>MX - mail exchanger</option></select></label><label>Name<input name="name" placeholder="example.test" value="'+esc(r.name||'')+'" required></label><label data-dns-a '+(mx?'hidden':'')+'>IPv4 address<input name="address" value="'+esc(r.address||'')+'"></label><div data-dns-mx '+(!mx?'hidden':'')+'><label>Mail exchanger hostname<input name="exchange" value="'+esc(r.exchange||'')+'" placeholder="mail.example.test"></label><label>Preference<input name="preference" type="number" min="0" max="65535" value="'+(r.preference??10)+'"></label></div><label>TTL (seconds)<input name="ttl" type="number" min="1" max="86400" value="'+(r.ttl??120)+'" required></label><div class="dhcp-pool-actions dns-record-actions"><button type="submit" aria-label="Save record" title="Save record"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M5 3h12l4 4v14H3V3h2Zm2 0v7h10V3M7 21v-8h10v8"/></svg></button><button type="button" data-dns-cancel aria-label="Cancel" title="Cancel"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="m6 6 12 12M18 6 6 18"/></svg></button>'+(index>=0?'<button type="button" data-dns-delete aria-label="Delete record" title="Delete record"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15"/></svg></button>':'')+'</div></form>';
   }
   function bindDnsPanel(d) {
     const save = (records) =>
@@ -3564,12 +3532,13 @@
       );
     function bind(form) {
       const index = Number(form.dataset.index);
+      form.elements.type.onchange=()=>{const mx=form.elements.type.value==="MX";form.querySelector("[data-dns-a]").hidden=mx;form.querySelector("[data-dns-mx]").hidden=!mx;};
       form.onsubmit = (e) => {
         e.preventDefault();
         const data = new FormData(form),
           r = {
             name: data.get("name").trim().toLowerCase().replace(/\.$/, ""),
-            address: data.get("address").trim(),
+            ...(data.get("type")==="MX"?{type:"MX",exchange:data.get("exchange").trim().toLowerCase(),preference:Number(data.get("preference"))}:{type:"A",address:data.get("address").trim()}),
             ttl: Number(data.get("ttl")),
           },
           records = d.dnsServer.records.map((r) => ({ ...r }));
@@ -3637,19 +3606,20 @@
       mutate(() => net.configureDnsAddress(d.id, e.target.value.trim()));
     const cache = document.createElement("div");
     cache.innerHTML =
-      '<div class="small-heading inspector-section-heading">DNS cache</div><div id="dns-cache">' +
+      '<div class="small-heading inspector-section-heading">DNS cache<span class="arp-cache-header-actions"><button id="clear-device-dns" class="vlan-icon-button" type="button" title="Flush DNS cache" aria-label="Flush DNS cache" data-tooltip="Flush DNS cache"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14 3 7 7-11 11H6l-4-4L14 3ZM7 12l7 7M10 21h12"/></svg></button></span></div><div id="dns-cache">' +
       dnsCacheTable(d) +
       "</div>";
     $("inspector-table").after(cache);
+    $("clear-device-dns").onclick=()=>{if(!editable())return;safely(()=>{net.clearDnsCache(d.id);render();});};
   }
-  function startDns(id, name) {
+  function startDns(id, name, qtype="A") {
     releaseOspfStage();
     if (candidateBase) throw Error("Commit configuration first.");
     if (staged || (net.queue.length && !net.ospfOnlyWork()))
       throw Error("Finish the current exchange first.");
     finishPlacement();
     cancelConnect();
-    net.lookupDns(id, name, false, false);
+    net.lookupDns(id, name, false, false, null, qtype);
     running = true;
     stage();
   }
@@ -3852,7 +3822,7 @@
     if (d.type !== "host") return;
     $("host-gateway").disabled = d.addressMode === "dhcp";
     $("host-gateway").placeholder = d.addressMode === "dhcp" ? "Provided by DHCP, if configured" : "Optional for this subnet";
-    for (const type of ["dhcp", "dns", "web", "browser", "echo", "nmap", "generator", "spoofer"]) {
+    for (const type of ["dhcp", "dns", "web", "browser", "echo", "nmap", "generator", "spoofer", "mailserver", "mailclient"]) {
       const installed = $("host-" + type + "-app");
       if (installed)
         installed.onclick = () => selectApplication(type + ":" + d.id);
@@ -4788,7 +4758,7 @@
     svg.dispatchEvent(new CustomEvent("network-highlight", { detail: { id } }));
   }
   function addressInterface(value) {
-    const address = String(value || '').trim().toLowerCase();
+    const address = String(value || '').trim().toLowerCase().replace(/^(\d+(?:\.\d+){3}):\d+$/, '$1');
     if (!address || ['0.0.0.0','255.255.255.255','ff:ff:ff:ff:ff:ff','00:00:00:00:00:00'].includes(address)) return null;
     const matches = net.devices.flatMap(device => device.ports
       .filter((port, index) => port.ip === address || port.mac?.toLowerCase() === address ||
@@ -5207,6 +5177,8 @@
   watchMenu.addEventListener("toggle", () => $("watch").setAttribute("aria-expanded", String(watchMenu.matches(":popover-open"))));
   function watchTooltip(d, appType) {
     const enabled = d[appType ? appWatchKey(appType) : "watch"];
+    const mailPoints=appType&&d[appType+"WatchPoints"];
+    if(enabled&&mailPoints)return "Watch for: "+(mailPoints.length?mailPoints.map(x=>x.toUpperCase()).join(", "):"No mail decisions");
     const settings = !enabled ? "Off" : appType || !Array.isArray(d.watchDecisions)
       ? "All decisions"
       : d.watchDecisions.map(k => NetworkExplorerWatch.labels[k]).join(", ");
@@ -5216,8 +5188,10 @@
     const button = $("watch"), key = appType ? appWatchKey(appType) : "watch";
     button.hidden = !d;
     if (!d) return;
-    const keys = appType ? [] : NetworkExplorerWatch.options(d);
-    const summary = !d[key] ? "Off" : !appType && Array.isArray(d.watchDecisions) ? d.watchDecisions.length + " selected" : "All";
+    const mailApp=["mailserver","mailclient"].includes(appType), decisionKey=mailApp?appType+"WatchPoints":"watchDecisions";
+    const labels=mailApp?{smtp:"SMTP decisions",mx:"MX selection / routing",imap:"IMAP mailbox access"}:NetworkExplorerWatch.labels;
+    const keys = mailApp ? ["smtp","mx","imap"] : appType ? [] : NetworkExplorerWatch.options(d);
+    const summary = !d[key] ? "Off" : (!appType||mailApp) && Array.isArray(d[decisionKey]) ? d[decisionKey].length + " selected" : "All";
     button.querySelector(".watch-summary").textContent = summary;
     button.setAttribute("aria-pressed", String(!!d[key]));
     button.setAttribute("aria-label", watchTooltip(d, appType) + ". Choose decisions");
@@ -5226,20 +5200,20 @@
       if (watchMenu.matches(":popover-open")) { watchMenu.hidePopover(); return; }
       const drawMenu = () => {
         const current = net.device(d.id);
-        watchMenu.innerHTML = '<strong>Watch for...</strong><div class="watch-presets"><button type="button" data-mode="off" aria-pressed="' + !current[key] + '">Off</button><button type="button" data-mode="all" aria-pressed="' + (!!current[key] && (appType || !Array.isArray(current.watchDecisions))) + '">All</button></div>' +
-          keys.map(k => '<label><input type="checkbox" role="switch" value="' + k + '" ' + (current[key] && (!Array.isArray(current.watchDecisions) || current.watchDecisions.includes(k)) ? 'checked' : '') + '><span class="watch-option-track" aria-hidden="true"></span><span>' + esc(NetworkExplorerWatch.labels[k]) + '</span></label>').join('');
+        watchMenu.innerHTML = '<strong>Watch for...</strong><div class="watch-presets"><button type="button" data-mode="off" aria-pressed="' + !current[key] + '">Off</button><button type="button" data-mode="all" aria-pressed="' + (!!current[key] && ((appType&&!mailApp) || !Array.isArray(current[decisionKey]))) + '">All</button></div>' +
+          keys.map(k => '<label><input type="checkbox" role="switch" value="' + k + '" ' + (current[key] && (!Array.isArray(current[decisionKey]) || current[decisionKey].includes(k)) ? 'checked' : '') + '><span class="watch-option-track" aria-hidden="true"></span><span>' + esc(labels[k]) + '</span></label>').join('');
         watchMenu.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
           const current = net.device(d.id);
           current[key] = b.dataset.mode === "all";
-          if (!appType && current[key]) delete current.watchDecisions;
+          if ((!appType||mailApp) && current[key]) delete current[decisionKey];
           render(); drawMenu(); watchMenu.querySelector('[data-mode="' + b.dataset.mode + '"]').focus();
         });
         watchMenu.querySelectorAll('input').forEach(input => input.onchange = () => {
           const current = net.device(d.id);
           const chosen = [...watchMenu.querySelectorAll('input:checked')].map(el => el.value);
-          current.watch = chosen.length > 0;
-          current.watchDecisions = chosen.length ? chosen : undefined;
-          if (chosen.length === keys.length) delete current.watchDecisions;
+          current[key] = chosen.length > 0;
+          current[decisionKey] = chosen.length ? chosen : undefined;
+          if (chosen.length === keys.length) delete current[decisionKey];
           render(); drawMenu(); watchMenu.querySelector('input[value="' + input.value + '"]').focus();
         });
       };
@@ -5527,7 +5501,7 @@
     motion.beginElement();
   }
   function applicationEvidence(r) {
-    if (["web-application", "browser-application", "echo-application"].includes(r.kind))
+    if (r.mailScope || ["web-application", "browser-application", "echo-application", "mailserver-application", "mailclient-application"].includes(r.kind))
       return (
         '<div class="evidence"><strong>' +
         esc(r.title) +
@@ -5537,7 +5511,7 @@
       );
     if (r.kind === "dns-application")
       return (
-        '<div class="evidence"><strong>DNS A query</strong><p>' +
+        '<div class="evidence"><strong>DNS '+esc(r.frame.qtype||'A')+' query</strong><p>' +
         esc(r.frame.query) +
         '</p></div><div class="decision">' +
         r.notes.map((n) => "<p>" + esc(n) + "</p>").join("") +
@@ -5574,6 +5548,15 @@
       leases(r.applicationAfter)
     );
   }
+  // Queue delays are wall-clock teaching time, only while the simulator is idle.
+  // Never mutate a speculative Watch trial or consume a delay while paused.
+  setInterval(()=>{
+    if(running||staged||candidateBase||stepPaused||net.queue.length&&!net.ospfOnlyWork())return;
+    if(NetworkExplorerMail.advance(net,0.25)){
+      NetworkExplorerMailUI.updateQueue($('inspector'),net);
+      if(net.queue.some(e=>e.kind==='mailserver-application'&&e.action==='relay')){running=true;stage();render();}
+    }
+  },250);
   function stage() {
     if (stepPaused) { running = false; updatePauseControl(); return; }
     if(net.hasOspf() && ospfPaused) return;
@@ -5660,7 +5643,7 @@
       if (!walker.currentNode.parentElement.closest('.watch-address,[data-frame-device],svg,button,input,textarea,script,style')) nodes.push(walker.currentNode);
     }
     for (const node of nodes) {
-      const pattern = /\b(?:[\da-f]{2}:){5}[\da-f]{2}\b|\b(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2})?\b/gi;
+      const pattern = /\b(?:[\da-f]{2}:){5}[\da-f]{2}\b|\b(?:\d{1,3}\.){3}\d{1,3}(?:\/\d{1,2}|:\d{1,5})?\b/gi;
       const matches = [...node.textContent.matchAll(pattern)];
       if (!matches.length) continue;
       const fragment = document.createDocumentFragment();
@@ -5767,12 +5750,12 @@
             frame.protocol === "TCP"
               ? (frame.tls ? 'TLS ' + frame.tls + (frame.tls === 'Application Data' ? ' (encrypted payload)' : '')
                 : frame.raw ?? (frame.http ? 'HTTP ' + (frame.http === 'Request' ? 'GET ' + frame.path : frame.status) : 'Application payload'))              : frame.dns
-                ? "DNS " +
+                ? "DNS " + (frame.qtype||"A") + " " +
                   frame.dns +
                   " | " +
                   frame.query +
-                  (frame.answer
-                    ? " | " + frame.answer + " | TTL " + frame.answerTtl + "s"
+                  (frame.answers?.length
+                    ? " | " + frame.answers.map(r=>r.type==="MX"?r.preference+" "+r.exchange:r.address).join(", ")
                     : frame.rcode
                       ? " | " + frame.rcode
                       : "")
@@ -5885,6 +5868,7 @@
       (forwarded.length ? ' &middot; Highlighted fields changed on the forwarded packet' : '') + '</p>';
   }
   function watchDhcpReport(r) {
+    if(r.kind?.startsWith("mail"))return NetworkExplorerMailUI.watch(net.device(r.device),r);
     if(r.kind==='arp-spoof-send'||r.arpIntercept)return !!net.device(r.device)?.spooferWatch;
     const type = r.kind?.split("-")[0];
     return (
@@ -5942,15 +5926,25 @@
         if (externalPanels.has('examine')) syncExternal();
       };
     });
+    buildCategoryWatchControls(d);
+  }
+  function buildCategoryWatchControls(d, scope = 'device') {
+    const mail = ['mailserver','mailclient'].includes(scope),
+      watchKey = mail ? appWatchKey(scope) : 'watch',
+      pointsKey = mail ? scope + 'WatchPoints' : 'watchDecisions',
+      labels = mail ? {smtp:'SMTP decisions',mx:'MX selection / routing',imap:'IMAP mailbox access'} : NetworkExplorerWatch.labels,
+      keys = mail ? Object.keys(labels) : NetworkExplorerWatch.options(d),
+      short = mail ? labels : {arp:'ARP',routing:'Routing / OSPF',switching:'Switching',nat:'NAT / PAT',firewall:'Firewall',icmp:'ICMP',tcp:'TCP',udp:'UDP / DNS / DHCP',other:'Other'};
     const controls = document.createElement('div');
     controls.id = 'examine-category-watches';
+    controls.dataset.scope = scope;
     controls.setAttribute('role', 'group');
     controls.setAttribute('aria-label', 'Watch categories for ' + d.name);
-    controls.innerHTML = '<span>Watch:</span><button type="button" id="examine-watch-all">All</button><button type="button" id="examine-watch-none">None</button>' + NetworkExplorerWatch.options(d).map(key => '<label class="examine-watch-control"><input id="examine-category-' + key + '" data-watch-category="' + key + '" type="checkbox" role="switch" checked aria-label="Watch ' + esc(NetworkExplorerWatch.labels[key]) + '"><span class="watch-switch-track" aria-hidden="true"></span><span>' + esc(short[key]) + '</span></label>').join('');
+    controls.innerHTML = '<span>Watch:</span><button type="button" id="examine-watch-all">All</button><button type="button" id="examine-watch-none">None</button>' + keys.map(key => '<label class="examine-watch-control"><input id="examine-category-' + key + '" data-watch-category="' + key + '" type="checkbox" role="switch" checked aria-label="Watch ' + esc(labels[key]) + '"><span class="watch-switch-track" aria-hidden="true"></span><span>' + esc(short[key]) + '</span></label>').join('');
     $('examine').querySelector('footer').prepend(controls);
     const setAll = enabled => {
-      d.watch = enabled;
-      delete d.watchDecisions;
+      d[watchKey] = enabled;
+      delete d[pointsKey];
       $('examine-watch').checked = enabled;
       $('examine-watch-status').textContent = enabled ? 'On' : 'Off';
       syncCategoryWatchControls();
@@ -5962,11 +5956,11 @@
     controls.querySelectorAll('input').forEach(input => {
       input.onchange = () => {
         const chosen = [...controls.querySelectorAll('input:checked')].map(control => control.dataset.watchCategory);
-        d.watch = chosen.length > 0;
-        if (!chosen.length || chosen.length === NetworkExplorerWatch.options(d).length) delete d.watchDecisions;
-        else d.watchDecisions = chosen;
-        $('examine-watch').checked = d.watch;
-        $('examine-watch-status').textContent = d.watch ? 'On' : 'Off';
+        d[watchKey] = chosen.length > 0;
+        if (!chosen.length || chosen.length === keys.length) delete d[pointsKey];
+        else d[pointsKey] = chosen;
+        $('examine-watch').checked = d[watchKey];
+        $('examine-watch-status').textContent = d[watchKey] ? 'On' : 'Off';
         syncCategoryWatchControls();
         draw(); inspector(); syncExternal();
       };
@@ -5975,10 +5969,14 @@
   function syncCategoryWatchControls() {
     if (!staged) return;
     const d = net.device(staged.report.device);
-    $('examine-watch-all')?.setAttribute('aria-pressed', String(!!d.watch && !Array.isArray(d.watchDecisions)));
-    $('examine-watch-none')?.setAttribute('aria-pressed', String(!d.watch));
+    const scope = $('examine-category-watches')?.dataset.scope || 'device',
+      mail = ['mailserver','mailclient'].includes(scope),
+      watchKey = mail ? appWatchKey(scope) : 'watch',
+      pointsKey = mail ? scope + 'WatchPoints' : 'watchDecisions';
+    $('examine-watch-all')?.setAttribute('aria-pressed', String(!!d[watchKey] && !Array.isArray(d[pointsKey])));
+    $('examine-watch-none')?.setAttribute('aria-pressed', String(!d[watchKey]));
     document.querySelectorAll('#examine-category-watches input').forEach(input => {
-      const enabled = !!d.watch && (!Array.isArray(d.watchDecisions) || d.watchDecisions.includes(input.dataset.watchCategory));
+      const enabled = !!d[watchKey] && (!Array.isArray(d[pointsKey]) || d[pointsKey].includes(input.dataset.watchCategory));
       input.checked = enabled; input.toggleAttribute('checked', enabled);
       const tab = $('watch-tab-' + input.dataset.watchCategory);
       tab?.classList.toggle('watch-category-off', !enabled);
@@ -6011,8 +6009,8 @@
     const { report: r } = staged,
       d = net.device(r.device);
     previousFocus = document.activeElement;
-    const appWatch = r.kind.endsWith("-application"),
-      appType = r.kind.split("-")[0];
+    const appWatch = !!r.mailScope || r.kind.endsWith("-application"),
+      appType = r.mailScope || r.kind.split("-")[0];
     const watchApp = r.kind==='arp-spoof-send'||r.arpIntercept ? 'spoofer' : appWatch ? appType : null;
     $("examine-watch").dataset.scope = watchApp || "device";
     $("examine-watch").checked = watchApp ? d[appWatchKey(watchApp)] : d.watch;
@@ -6027,7 +6025,7 @@
           [{ opacity: 0.3 }, { opacity: 1 }, { opacity: 0.3 }, { opacity: 1 }],
           { duration: 900 },
         );
-    $("examine-device").textContent = appWatch
+    $("examine-device").textContent = r.mailScope ? appLabel(appType)+" - "+r.mailPoint.toUpperCase()+" decision" : appWatch
       ? appLabel(appType) +
         (r.action === "request"
           ? " - request submitted"
@@ -6077,6 +6075,7 @@
             "</p>"
           : "");
     if (!appWatch && !watchApp) buildWatchPerspectives(d, r);
+    else if (['mailserver','mailclient'].includes(watchApp)) buildCategoryWatchControls(d, watchApp);
     watchAddressPills($('examine-body'));
     formatWatchAddresses($('examine-body'));
     syncWatchAdvance();
@@ -6105,6 +6104,7 @@
           watchDecisions: d.watchDecisions,
           dhcpWatch: d.dhcpWatch,
           dnsWatch: d.dnsWatch,
+          mailserverWatch:d.mailserverWatch,mailclientWatch:d.mailclientWatch,mailserverWatchPoints:d.mailserverWatchPoints,mailclientWatchPoints:d.mailclientWatchPoints,
           webWatch: d.webWatch,
           browserWatch: d.browserWatch,
           echoWatch: d.echoWatch,
@@ -6138,7 +6138,7 @@
     refreshOperations();
     for (const r of net.results.slice(oldCount))
       output(
-        r.dhcp || r.dns || r.http || r.nmap
+        r.dhcp || r.dns || r.http || r.nmap || r.mail
           ? net.device(r.device).name + ": " + r.message
           : r.trace
             ? r.hop +
@@ -6588,11 +6588,12 @@
       else if (d.type === "host" && cmd === dnsFlushCommand(d)) {
         if (staged || net.queue.length)
           throw Error("Finish the exchange first.");
-        net.dnsCache[d.id] = {};
+        net.clearDnsCache(d.id);
         output("DNS cache cleared.");
       } else if (d.type === "host" && parts[0].toLowerCase() === "nslookup") {
-        if (parts.length !== 2) throw Error("Usage: nslookup <name>");
-        startDns(d.id, parts[1]);
+        const mx=parts.length===3 && /^-type=mx$/i.test(parts[1]);
+        if (parts.length !== 2 && !mx) throw Error("Usage: nslookup [-type=MX] <name>");
+        startDns(d.id, mx?parts[2]:parts[1], mx?"MX":"A");
       } else if (
         d.type === "host" &&
         ["ping", "tracert", "traceroute"].includes(parts[0].toLowerCase())
@@ -6747,7 +6748,7 @@
     appGlyph("dns") +
     "</svg><span>DNS server</span>";
   appPalette.querySelector(".palette").append(dnsButton);
-  for (const type of ["web", "browser", "echo"]) {
+  for (const type of ["web", "browser", "echo", "mailserver", "mailclient"]) {
     const button = document.createElement("button");
     button.id = "add-" + type + "-application";
     button.innerHTML =
@@ -6783,7 +6784,7 @@
     };
     button.onclick = () => beginPlacement("application", type);
   }
-  for (const type of ["dhcp", "dns", "web", "browser", "echo", "nmap", "generator", "spoofer"])
+  for (const type of ["dhcp", "dns", "web", "browser", "echo", "nmap", "generator", "spoofer", "mailserver", "mailclient"])
     bindApplicationButton($("add-" + type + "-application"), type);
   let paletteDrag=null, paletteDragImage=null;
   function clearPaletteDrag(){paletteDrag=null;paletteDragImage?.remove();paletteDragImage=null;}
@@ -7367,7 +7368,7 @@
   appDivider.className = "compact-palette-divider";
   appDivider.setAttribute("role", "separator");
   compactPalette.append(appDivider);
-  for (const type of ["dhcp", "dns", "web", "browser", "echo", "nmap", "generator", "spoofer"]) {
+  for (const type of ["dhcp", "dns", "web", "browser", "echo", "nmap", "generator", "spoofer", "mailserver", "mailclient"]) {
     const button = document.createElement("button");
     button.className = "compact-device compact-application";
     button.innerHTML =
@@ -7476,7 +7477,7 @@
     if (!staged) return;
     const d = net.device(staged.report.device);
     if (
-      ["dhcp", "dns", "web", "browser", "echo", "nmap", "generator", "spoofer"].includes(
+      ["dhcp", "dns", "web", "browser", "echo", "nmap", "generator", "spoofer", "mailserver", "mailclient"].includes(
         $("examine-watch").dataset.scope,
       )
     )
@@ -9674,7 +9675,13 @@
   const noteTool = document.createElement("section");
   noteTool.className = "note-palette";
   noteTool.innerHTML =
-    '<h2>Notes</h2><button id="add-note" class="wide" type="button" title="Place a note on the canvas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h14a1.5 1.5 0 0 1 1.5 1.5v10L15 20.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5ZM15 20.5V15h5.5M7.5 8h9M7.5 11.5h6"/></svg><span>Note</span></button>';
+    '<h2>Other</h2><button id="add-note" class="wide" type="button" title="Place a note on the canvas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h14a1.5 1.5 0 0 1 1.5 1.5v10L15 20.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5ZM15 20.5V15h5.5M7.5 8h9M7.5 11.5h6"/></svg><span>Note</span></button>';
+  const otherItems = document.createElement('div');
+  otherItems.className = 'palette';
+  const noteButton = noteTool.querySelector('#add-note');
+  noteButton.classList.remove('wide');
+  otherItems.append(noteButton, certificateButton);
+  noteTool.append(otherItems);
   $("left-panel").append(noteTool);
   $("add-note").querySelector('svg').outerHTML=noteSymbol();
   $("add-note").onclick = () => {
@@ -9921,6 +9928,11 @@
     net=example.network;subnetMode="all";selected=example.firewallId;examined=false;cancelConnect();openInspector();render();window.NetworkExplorerViewport?.fit();
     say("Open the Inside Client Browser. DNS and HTTP pass; ping to the outside server is blocked. Inspect the firewall rules and decisions.");
   });
+  registerExample('example-email',()=>{
+    if((net.devices.length||net.applicationDrafts.length)&&!confirm('Replace this network with the Email example?'))return;
+    discard();candidateBase=null;const example=NetworkExplorerExamples.email(NetworkExplorer.Network);net=example.network;selected='mailclient:'+example.clientId;examined=false;cancelConnect();openInspector();render();window.NetworkExplorerViewport?.fit();
+    say('Send from Alice to bob@beta.test. Then open Bob Email Client and Refresh with IMAP. Watch mail applications for SMTP, MX and IMAP decisions.');
+  });
   for(const protocol of ['TCP','UDP']) registerExample('example-echo-'+protocol.toLowerCase(),()=>{
     if((net.devices.length||net.applicationDrafts.length)&&!confirm('Replace this network with the '+protocol+' Echo example?'))return;
     discard();candidateBase=null;net=new NetworkExplorer.Network();
@@ -9963,6 +9975,23 @@
     '<h2 id="palette-title"><svg class="palette-heading-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Palette</span></h2>';
   for (const section of [...$("left-panel").children])
     palettePanel.append(section);
+  for (const section of palettePanel.querySelectorAll(':scope > section')) {
+    const heading = section.querySelector(':scope > h2');
+    if (!heading) continue;
+    const name = heading.textContent.trim(), key = 'network-explorer-palette-' + name.toLowerCase(),
+      content = document.createElement('div'), toggle = document.createElement('button');
+    content.id = 'palette-section-' + name.toLowerCase();
+    content.className = 'palette-section-content';
+    while (heading.nextSibling) content.append(heading.nextSibling);
+    toggle.type = 'button'; toggle.className = 'palette-section-toggle';
+    toggle.setAttribute('aria-controls', content.id);
+    toggle.innerHTML = heading.innerHTML + '<svg class="palette-section-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg>';
+    heading.removeAttribute('tabindex'); heading.replaceChildren(toggle); section.append(content);
+    const update = collapsed => { content.hidden = collapsed; toggle.setAttribute('aria-expanded', String(!collapsed)); };
+    let collapsed = false; try { collapsed = localStorage.getItem(key) === 'collapsed'; } catch {}
+    update(collapsed);
+    toggle.onclick = () => { update(!content.hidden); try { localStorage.setItem(key, content.hidden ? 'collapsed' : 'expanded'); } catch {} };
+  }
   $("left-panel").append(palettePanel);
   compactPalette.setAttribute("aria-label", "Palette");
   const noteDivider = document.createElement("div");

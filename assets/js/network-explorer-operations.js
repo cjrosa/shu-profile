@@ -1,7 +1,7 @@
 (function (root) {
   'use strict';
   const copy = value => JSON.parse(JSON.stringify(value));
-  const methods = {ping:'Ping', traceroute:'Traceroute', lookupDns:'Resolve name', acquireDhcp:'Request DHCP lease', browse:'Open', scan:'Scan'};
+  const methods = {ping:'Ping', traceroute:'Traceroute', lookupDns:'Resolve name', acquireDhcp:'Request DHCP lease', browse:'Open', scan:'Scan', sendMail:'Send email', refreshMail:'Refresh Inbox', readMail:'Read email', deleteMail:'Delete email'};
   // Instrument the public operation boundary and propagate identity through queued work.
   // Recording is owned by the UI; speculative next() calls only annotate their reports.
   function install(Network, begin) {
@@ -76,7 +76,7 @@
     constructor(limit = 50, eventLimit = 2000) { this.entries = []; this.serial = 0; this.limit = limit; this.eventLimit = eventLimit; }
     begin(network, descriptor, owner, restricted = false) {
       const entry = {...descriptor, id:'operation-' + ++this.serial, owner, restricted, source:network.device(descriptor.args[0])?.name || descriptor.args[0], topology:network.save(), reports:[], status:'running', result:'In progress', started:Date.now(), seen:new Set()};
-      entry.initial = copy(Object.fromEntries(['devices','arp','mac','natTable','dhcpLeases','dnsCache','ospfState'].filter(key=>network[key]!==undefined).map(key=>[key,network[key]])));
+      entry.initial = copy(Object.fromEntries(['devices','arp','mac','natTable','dhcpLeases','dnsCache','ospfState','mailStore','mailViews','mailSerial'].filter(key=>network[key]!==undefined).map(key=>[key,network[key]])));
       this.entries.unshift(entry);
       // Never evict an in-progress operation.
       while (this.entries.length > this.limit) {
@@ -96,7 +96,7 @@
     settle(network, owner) {
       for (const entry of this.entries.filter(e => e.owner === owner)) {
         const results = network.results.filter(r => r.operationId === entry.id && r.device === entry.args[0]);
-        const final = results.filter(r => (!r.trace || r.done) && (entry.method !== 'browse' || r.http) && (entry.method !== 'scan' || r.nmap) && (entry.method !== 'acquireDhcp' || r.dhcp) && (!(entry.method === 'lookupDns' && entry.args[2]) || !r.dns || !r.ok)).at(-1);
+        const final = results.filter(r => (!r.trace || r.done) && (entry.method !== 'browse' || r.http) && (!['sendMail','refreshMail','readMail','deleteMail'].includes(entry.method) || r.mail) && (entry.method !== 'scan' || r.nmap) && (entry.method !== 'acquireDhcp' || r.dhcp) && (!(entry.method === 'lookupDns' && entry.args[2]) || !r.dns || !r.ok)).at(-1);
         if (final) {
           entry.status = final.ok || final.nmap ? 'completed' : 'stopped';
           entry.result = final.nmap ? 'Scan completed. Expand the application stage for port results.' : final.ok && (entry.method==='ping' || entry.method==='traceroute' || (entry.method==='lookupDns'&&entry.args[2])) ? 'Reply received from '+(final.responder||final.target||entry.args[1]) : final.message || final.error || (final.ok ? 'Operation completed.' : 'No reply received');

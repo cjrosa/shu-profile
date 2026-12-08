@@ -119,7 +119,7 @@
   for(const {root,v} of groups){const queue=[root];for(let i=0;i<queue.length;i++){const parent=queue[i],children=neighbors(parent).filter(d=>!placed.has(d.id));children.forEach((d,j)=>{placed.add(d.id);const fullCircle=!routers.length&&parent===root;const direction=Math.atan2(v.y,v.x);const angle=fullCircle?direction+2*Math.PI*j/children.length:direction+(children.length===1?0:(j/(children.length-1)-.5)*Math.PI);const radius=Math.max(270,children.length*55);d.x=parent.x+radius*Math.cos(angle);d.y=parent.y+radius*Math.sin(angle);queue.push(d);});}}
   let isolated=0;for(const d of n.devices)if(!placed.has(d.id)){d.x=250+(isolated%4)*380;d.y=1900+Math.floor(isolated++/4)*300;}
   if(hierarchical)arrangeHierarchy(n);
-  for(const d of n.devices){const types=['dhcp','dns','web','browser','echo','nmap','generator','spoofer','firewall','ids','arpInspection'].filter(t=>d[t+'Server']||t==='firewall'&&(d.role==='firewall'||d.firewall?.enabled)||t==='ids'&&d.role==='firewall'||t==='arpInspection'&&d.arpInspection?.vlans.length);types.forEach((type,i)=>{const angle=-Math.PI/2+i*2*Math.PI/types.length;d[type==='dhcp'?'applicationOffset':type+'Offset']={x:Math.round(150*Math.cos(angle)),y:Math.round(130*Math.sin(angle))};});}
+  for(const d of n.devices){const types=['dhcp','dns','web','browser','echo','nmap','generator','spoofer','mailserver','mailclient','firewall','ids','arpInspection'].filter(t=>d[t+'Server']||t==='firewall'&&(d.role==='firewall'||d.firewall?.enabled)||t==='ids'&&d.role==='firewall'||t==='arpInspection'&&d.arpInspection?.vlans.length);types.forEach((type,i)=>{const angle=['mailserver','mailclient'].includes(type)?Math.PI/2:-Math.PI/2+i*2*Math.PI/types.length;d[type==='dhcp'?'applicationOffset':type+'Offset']={x:Math.round(150*Math.cos(angle)),y:Math.round((['mailserver','mailclient'].includes(type)?160:130)*Math.sin(angle))};});}
   n.applicationDrafts.forEach((a,i)=>{a.x=250+i*200;a.y=2200;});
   // Uniform padding preserves branch spacing even when a branch extends left of the origin.
   if(n.devices.length){const dx=180-Math.min(...n.devices.map(d=>d.x)),dy=120-Math.min(...n.devices.map(d=>d.y));n.devices.forEach(d=>{d.x+=dx;d.y=(d.y+dy-120)*.65+120;});}
@@ -129,7 +129,7 @@
   const footprint=d=>{
    const label=Math.max(85,String(d.name||'').length*3.5);
    const box={left:d.x-label,right:d.x+(d.type==='host'?label:Math.max(label,65+String(d.name||'').length*7)),top:d.y-45,bottom:d.y+85};
-   for(const type of ['dhcp','dns','web','browser','echo','nmap','generator','spoofer'])if(d[type+'Server']){
+   for(const type of ['dhcp','dns','web','browser','echo','nmap','generator','spoofer','mailserver','mailclient'])if(d[type+'Server']){
     const offset=d[type==='dhcp'?'applicationOffset':type+'Offset'];
     box.left=Math.min(box.left,d.x+offset.x-75);box.right=Math.max(box.right,d.x+offset.x+75);
     box.top=Math.min(box.top,d.y+offset.y-40);box.bottom=Math.max(box.bottom,d.y+offset.y+60);
@@ -159,7 +159,7 @@
    const steps=Math.max(40,Math.ceil((Math.hypot(end.x-start.x,end.y-start.y)+2*reach)/8));
    for(let i=0;i<=steps;i++){const t=i/steps,u=1-t;cablePoints.push({x:u*u*u*start.x+3*u*u*t*(start.x+vx*reach)+3*u*t*t*(end.x-vx*reach)+t*t*t*end.x,y:u*u*u*start.y+3*u*u*t*(start.y+vy*reach)+3*u*t*t*(end.y-vy*reach)+t*t*t*end.y});}
   }
-  const appKeys=['applicationOffset','dnsOffset','webOffset','browserOffset','echoOffset','nmapOffset','generatorOffset','spooferOffset','firewallOffset','idsOffset','arpInspectionOffset'];
+  const appKeys=['applicationOffset','dnsOffset','webOffset','browserOffset','echoOffset','nmapOffset','generatorOffset','spooferOffset','mailserverOffset','mailclientOffset','firewallOffset','idsOffset','arpInspectionOffset'];
   const apps=n.devices.flatMap(d=>appKeys.filter(key=>d[key]).map(key=>({d,key})));
   const appBox=(d,p)=>({left:d.x+p.x-80,right:d.x+p.x+110,top:d.y+p.y-45,bottom:d.y+p.y+60});
   const deviceBoxes=n.devices.map(d=>({left:d.x-85,right:d.x+Math.max(85,65+String(d.name||'').length*7),top:d.y-45,bottom:d.y+85}));
@@ -170,7 +170,8 @@
    if(clear(app.d[app.key]))continue;
    let found=false;
    for(let radius=160;radius<=1600&&!found;radius+=40)for(let i=0;i<16;i++){
-    const angle=i*Math.PI/8,p={x:radius*Math.cos(angle),y:radius*Math.sin(angle)};
+    const mail=['mailserverOffset','mailclientOffset'].includes(app.key);
+    const angle=mail?Math.PI/2+(i%2?1:-1)*Math.ceil(i/2)*Math.PI/16:i*Math.PI/8,p={x:radius*Math.cos(angle),y:radius*Math.sin(angle)};
     if(clear(p)){app.d[app.key]=p;found=true;break;}
    }
   }
@@ -281,5 +282,26 @@
   n.notes=[{id:'note1',title:kind==='protected'?'ARP: protected LAN':kind==='drop'?'ARP: gateway impersonation':'ARP: hidden interception',text:'1. Open Victim Client Browser and load http://192.168.2.20/ before the attack: the HTTP page works. Repeat requests from that Browser to test connectivity.\n2. '+lesson+'\n3. Use canvas Pause/Step and device Watch to inspect packets, cache changes and switch decisions. Static bindings are prepared, but are enforced only for enabled VLANs. Stop poisoning cancels future claims; forwarding continues until Clear learned state. Reload this example to reset.',x:490,y:460,width:460,height:280,color:'yellow',tags:['security','arp',kind],target:sw.id}];
   return {network:n,clientId:client.id,sourceId:attacker.id,switchId:sw.id,gatewayId:gateway.id,serverId:server.id};
  }
- const api={switchedTree,arpSecurity,dos,direct,complex,arrange,internet,firewall,https,securityLab};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.NetworkExplorerExamples=api;
+
+
+ function email(Network){
+  const n=new Network(),add=(t,name,x,y)=>Object.assign(n.add(t,x,y),{name,watch:false});
+  const router=add('router','Mail Router',600,300),left=add('switch','Alpha LAN',320,300),right=add('switch','Beta LAN',880,300);
+  const alice=add('host','Alice',120,440),alpha=add('host','Alpha Mail',320,110),dns=add('host','DNS',570,110),bob=add('host','Bob',1080,440),beta=add('host','Beta Mail',880,110);
+  n.configureInterface(router.id,'p0','192.168.10.1',24);n.configureInterface(router.id,'p1','192.168.20.1',24);
+  n.connect(router.id,'p0',left.id,'p0');n.connect(router.id,'p1',right.id,'p0');
+  for(const [d,ip,sw,port,gw] of [[alice,'192.168.10.20',left,'p1','192.168.10.1'],[alpha,'192.168.10.10',left,'p2','192.168.10.1'],[dns,'192.168.10.53',left,'p3','192.168.10.1'],[bob,'192.168.20.20',right,'p1','192.168.20.1'],[beta,'192.168.20.10',right,'p2','192.168.20.1']]){
+   n.configure(d.id,ip,24);n.configureGateway(d.id,gw);n.configureDnsAddress(d.id,'192.168.10.53');n.connect(d.id,'p0',sw.id,port);
+  }
+  n.configureDnsServer(dns.id,{enabled:true,records:[{type:'MX',name:'alpha.test',preference:10,exchange:'mail.alpha.test',ttl:120},{type:'A',name:'mail.alpha.test',address:alpha.ip,ttl:120},{type:'MX',name:'beta.test',preference:10,exchange:'mail.beta.test',ttl:120},{type:'A',name:'mail.beta.test',address:beta.ip,ttl:120}]});
+  for(const [server,client,user,domain] of [[alpha,alice,'alice','alpha.test'],[beta,bob,'bob','beta.test']]){
+   n.configureMail(server.id,{enabled:true,domain,deliveryMode:'random',smtpPort:25,submissionPort:587,imapPort:143,users:[{name:user,password:'demo'}]});
+   n.configureMail(client.id,{enabled:true,address:user+'@'+domain,username:user,password:'demo',smtpHost:'mail.'+domain,smtpPort:587,imapHost:'mail.'+domain,imapPort:143},'mailclient');
+   server.mailserverOffset={x:0,y:160};client.mailclientOffset={x:0,y:160};
+  }
+  dns.dnsOffset={x:0,y:-85};
+  n.notes=[{id:'note1',title:'Email: SMTP, MX and IMAP',text:'1. Select Alice Email Client. Send to bob@beta.test (demo credentials are preconfigured).\n2. Alpha accepts submission on TCP 587, queries beta.test MX and resolves mail.beta.test, then relays over TCP 25.\n3. Select Bob Email Client and Refresh Inbox. Open a message to fetch it with IMAP on TCP 143.\nWatch the mail applications for SMTP, MX selection and IMAP decisions; Watch the router for forwarding. Watch starts off.\nTry breaking the beta.test MX target, disabling a mail service, using a wrong password, or sending to an unknown recipient. Submission acceptance is not proof of delivery: inspect the Alpha Mail delivery queue.',x:540,y:490,width:380,height:280,color:'blue',tags:['email','SMTP','IMAP','MX'],target:router.id}];
+  return {network:n,clientId:alice.id,recipientId:bob.id,serverId:alpha.id,recipientServerId:beta.id,dnsId:dns.id};
+ }
+ const api={email,switchedTree,arpSecurity,dos,direct,complex,arrange,internet,firewall,https,securityLab};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.NetworkExplorerExamples=api;
 })(typeof globalThis!=='undefined'?globalThis:this);
