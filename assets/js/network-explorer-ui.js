@@ -4804,8 +4804,9 @@
       if (!match) return;
       previewing = true;
       clear();
-      revealDevice(match.device.id);
       const portId = match.port.parentPort || match.port.id;
+      svg.dispatchEvent(new CustomEvent('network-locate', {detail:match.device}));
+      svg.dispatchEvent(new CustomEvent('network-highlight', {detail:{id:match.device.id, port:portId}}));
       for (const link of net.links.filter(l => l.a === match.device.id && l.ap === portId || l.b === match.device.id && l.bp === portId)) {
         svg.querySelectorAll('[data-link]').forEach(node => { if (node.dataset.link === link.id) node.classList.add('address-interface-highlight'); });
       }
@@ -4840,8 +4841,9 @@
         clear(); doc.querySelectorAll('.address-interface-highlight').forEach(node => node.classList.remove('address-interface-highlight'));
         if (previewing) {
           previewing = false;
+          svg.dispatchEvent(new CustomEvent('network-highlight', {detail:{id:null}}));
           const device = net.device(selected) || net.device(applications().find(app => app.id === selected)?.host);
-          if (device) revealDevice(device.id);
+          if (device) svg.dispatchEvent(new CustomEvent('network-locate', {detail:device}));
         }
       }
     });

@@ -826,7 +826,7 @@ footer {
 }
 .node.table-highlight .device-body {
   fill: #e8f2ff;
-  stroke: #397ac2;
+  stroke: var(--attention-color, #508bd1);
   stroke-width: 2;
 }
 .inspector-section-heading {
@@ -2897,7 +2897,7 @@ body.external-panel-page[data-panel="examine"] {
 .address-locate-button:disabled { opacity:.35; }
 #links .wire.address-interface-highlight path:nth-of-type(2) { stroke:#4388cd; stroke-width:4; filter:drop-shadow(0 0 4px #4388cd88); }
 #links .wire.address-interface-highlight text { fill:#2866a3; font-weight:700; }
-[data-device-port].address-interface-highlight, [data-port-details].address-interface-highlight { outline:2px solid #4388cd; outline-offset:2px; }
+[data-device-port].address-interface-highlight, [data-port-details].address-interface-highlight { outline:none; }
 .transport-section {
   padding: 3px;
 }

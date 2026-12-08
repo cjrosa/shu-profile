@@ -32,7 +32,27 @@ window.NetworkExplorerPickers = {
     };
     $("canvas").addEventListener("network-highlight", event => {
       clearTimeout(attentionTimer);
-      const { id } = event.detail;
+      const { id, port } = event.detail;
+      if (!id) { highlightItem(null); return; }
+      if (port) {
+        highlightItem(null);
+        const node = [...$("canvas").querySelectorAll('[data-port-details]')].find(node => node.dataset.portDetails === id + ':' + port);
+        if (!node) return;
+        const bounds = node.getBBox(), matrix = $("canvas").getCTM().inverse().multiply(node.getCTM());
+        const ns = 'http://www.w3.org/2000/svg';
+        attentionRing = document.createElementNS(ns, 'g');
+        attentionRing.setAttribute('class', 'inventory-attention-ring interface-attention-ring');
+        attentionRing.setAttribute('pointer-events', 'none');
+        attentionRing.setAttribute('aria-hidden', 'true');
+        attentionRing.style.setProperty('--attention-color', '#4388cd');
+        attentionRing.setAttribute('transform', `matrix(${matrix.a} ${matrix.b} ${matrix.c} ${matrix.d} ${matrix.e} ${matrix.f})`);
+        const circle = document.createElementNS(ns, 'circle');
+        circle.setAttribute('cx', bounds.x + bounds.width / 2);
+        circle.setAttribute('cy', bounds.y + bounds.height / 2);
+        circle.setAttribute('r', Math.hypot(bounds.width, bounds.height) / 2 + 4);
+        attentionRing.append(circle); $("canvas").append(attentionRing);
+        return;
+      }
       const attribute = ["data-device", "data-note", "data-application"].find(attribute =>
         [...$("canvas").querySelectorAll('[' + attribute + ']')].some(node => node.getAttribute(attribute) === id));
       if (!attribute) return;
@@ -41,7 +61,7 @@ window.NetworkExplorerPickers = {
       attentionTimer = setTimeout(() => { if (highlightedRow === row) highlightItem(null); }, 2400);
     });
     function highlightItem(row) {
-      if (row === highlightedRow && (!row || attentionRing?.isConnected)) return;
+      if (row === highlightedRow && (row ? attentionRing?.isConnected : !attentionRing)) return;
       highlightedRow = row;
       attentionRing?.remove();
       attentionRing = null;
@@ -56,6 +76,7 @@ window.NetworkExplorerPickers = {
         const matrix = $("canvas").getCTM().inverse().multiply(node.getCTM());
         attentionRing = document.createElementNS(ns, "g");
         attentionRing.setAttribute("class", "inventory-attention-ring");
+        attentionRing.style.setProperty('--attention-color', node.classList.contains('selected') ? '#c99832' : '#508bd1');
         attentionRing.setAttribute("pointer-events", "none");
         attentionRing.setAttribute("aria-hidden", "true");
         attentionRing.setAttribute("transform", `matrix(${matrix.a} ${matrix.b} ${matrix.c} ${matrix.d} ${matrix.e} ${matrix.f})`);
