@@ -2888,6 +2888,16 @@ body.external-panel-page[data-panel="examine"] {
   color: var(--muted);
   margin: 6px 0 12px;
 }
+.address-locate-field { display:block; position:relative; min-width:0; }
+.address-locate-field > input { padding-right:32px !important; width:100%; box-sizing:border-box; }
+.address-locate-field > input:disabled { pointer-events:none; }
+.address-locate-field > .address-locate-button { position:absolute; right:4px; top:50%; transform:translateY(-50%); display:flex; align-items:center; justify-content:center; width:24px; height:24px; min-height:0; padding:3px; margin:0; border:0; background:transparent; color:#4d78a4; }
+.address-locate-button svg { width:17px; height:17px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; }
+.address-locate-button:hover:not(:disabled) { background:#e7f0fa; }
+.address-locate-button:disabled { opacity:.35; }
+#links .wire.address-interface-highlight path:nth-of-type(2) { stroke:#4388cd; stroke-width:4; filter:drop-shadow(0 0 4px #4388cd88); }
+#links .wire.address-interface-highlight text { fill:#2866a3; font-weight:700; }
+[data-device-port].address-interface-highlight, [data-port-details].address-interface-highlight { outline:2px solid #4388cd; outline-offset:2px; }
 .transport-section {
   padding: 3px;
 }

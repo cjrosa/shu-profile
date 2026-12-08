@@ -4439,6 +4439,7 @@
       }
     });
     bindPortGlow(host);
+    bindAddressLocate(doc);
     if (key === 'examine') bindWatchPillLocate(host);
     if (key === 'operations') bindOperationReferencePreview(host);
     host.addEventListener("pointerover", (e) =>
@@ -4786,6 +4787,70 @@
     svg.dispatchEvent(new CustomEvent("network-locate", { detail: d }));
     svg.dispatchEvent(new CustomEvent("network-highlight", { detail: { id } }));
   }
+  function addressInterface(value) {
+    const address = String(value || '').trim().toLowerCase();
+    if (!address || ['0.0.0.0','255.255.255.255','ff:ff:ff:ff:ff:ff','00:00:00:00:00:00'].includes(address)) return null;
+    const matches = net.devices.flatMap(device => device.ports
+      .filter((port, index) => port.ip === address || port.mac?.toLowerCase() === address ||
+        (device.type === 'host' && index === 0 && device.ip === address))
+      .map(port => ({device, port})));
+    return matches.length === 1 ? matches[0] : null;
+  }
+  function bindAddressLocate(doc) {
+    let previewing = false;
+    const clear = () => svg.querySelectorAll('.address-interface-highlight').forEach(node => node.classList.remove('address-interface-highlight'));
+    const locate = input => {
+      const match = addressInterface(input?.value ?? input?.textContent);
+      if (!match) return;
+      previewing = true;
+      clear();
+      revealDevice(match.device.id);
+      const portId = match.port.parentPort || match.port.id;
+      for (const link of net.links.filter(l => l.a === match.device.id && l.ap === portId || l.b === match.device.id && l.bp === portId)) {
+        svg.querySelectorAll('[data-link]').forEach(node => { if (node.dataset.link === link.id) node.classList.add('address-interface-highlight'); });
+      }
+      doc.querySelectorAll('[data-device-port],[data-port-details]').forEach(node => {
+        if ((node.dataset.devicePort || node.dataset.portDetails) === match.device.id + ':' + match.port.id) node.classList.add('address-interface-highlight');
+      });
+    };
+    const decorate = () => {
+      for (const input of doc.querySelectorAll('#inspector input:not([type=checkbox]):not([type=radio]), #external-content input:not([type=checkbox]):not([type=radio])')) {
+        if (!addressInterface(input.value) || input.closest('.address-locate-field') || input.type === 'hidden') continue;
+        const wrap = doc.createElement('span'); wrap.className = 'address-locate-field';
+        input.before(wrap); wrap.append(input);
+        const button = doc.createElement('button'); button.type = 'button'; button.className = 'address-locate-button';
+        button.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6M7 10h6m-3-3v6"/></svg>';
+        button.onclick = event => { event.preventDefault(); event.stopPropagation(); locate(input); };
+        const update = () => {
+          const match = addressInterface(input.value);
+          button.disabled = !match;
+          button.title = match ? 'Locate ' + match.device.name + ' / ' + match.port.name : 'No unique matching interface';
+          button.setAttribute('aria-label', button.title);
+        };
+        input.addEventListener('input', update); update(); wrap.append(button);
+      }
+    };
+    doc.addEventListener('pointerover', event => {
+      const target = event.target.closest('.address-locate-field, .watch-address');
+      if (target && !target.contains(event.relatedTarget)) locate(target.querySelector('input') || target);
+    });
+    doc.addEventListener('pointerout', event => {
+      const target = event.target.closest('.address-locate-field, .watch-address');
+      if (target && !target.contains(event.relatedTarget)) {
+        clear(); doc.querySelectorAll('.address-interface-highlight').forEach(node => node.classList.remove('address-interface-highlight'));
+        if (previewing) {
+          previewing = false;
+          const device = net.device(selected) || net.device(applications().find(app => app.id === selected)?.host);
+          if (device) revealDevice(device.id);
+        }
+      }
+    });
+    const container = doc.querySelector('#external-content') || doc.querySelector('#inspector');
+    if (container) new MutationObserver(decorate).observe(container, {childList:true, subtree:true});
+    doc.addEventListener('input', decorate);
+    decorate();
+  }
+  bindAddressLocate(document);
   function navigateNoteDevice(id) {
     const d = net.device(id);
     if (!d) return;
