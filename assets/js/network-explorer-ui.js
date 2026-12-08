@@ -5650,8 +5650,8 @@
       esc(value) +
       "</code>" + frameAddressPill(value, key) + "</div></div>";
     const ethernet =
-      cell("Destination MAC", frame.dst, "dst") +
       cell("Source MAC", frame.src, "src") +
+      cell("Destination MAC", frame.dst, "dst") +
       cell("VLAN tag", frame.vlanTag === undefined ? "Untagged" : frame.vlanTag, "vlanTag") +
       cell("EtherType", frame.vlanTag !== undefined ? "0x8100 (802.1Q)" : frame.type === "ARP" ? "0x0806" : "0x0800", "vlanTag") +
       (frame.vlanTag !== undefined ? cell("Encapsulated EtherType", frame.type === "ARP" ? "0x0806" : "0x0800", "type") : "");
