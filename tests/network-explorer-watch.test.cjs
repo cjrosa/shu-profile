@@ -3,6 +3,25 @@ const assert = require('node:assert/strict');
 const { Network } = require('../assets/js/network-explorer-engine.js');
 const Watch = require('../assets/js/network-explorer-watch.js');
 
+test('Watch finish shortcut consumes plain F5 only during examination', () => {
+  const fs = require('node:fs');
+  const source = fs.readFileSync(require.resolve('../assets/js/network-explorer-ui.js'), 'utf8');
+  const code = source.slice(source.indexOf('  function finishWatchFlow()'), source.indexOf('  $("finish-watch-flow").onclick'));
+  let calls = 0;
+  const make = (staged, simulationExamining) => new Function('staged', 'simulationExamining', 'fastForward', code + '; return finishWatchShortcut;')(staged, simulationExamining, () => calls++);
+  const event = changes => ({key:'F5', preventDefault(){this.prevented=true;}, stopImmediatePropagation(){this.stopped=true;}, ...changes});
+  const active = make({}, true), first = event();
+  assert.equal(active(first), true);
+  assert.ok(first.prevented && first.stopped);
+  assert.equal(calls, 1);
+  active(event({repeat:true}));
+  assert.equal(calls, 1);
+  for (const modifier of ['ctrlKey','altKey','metaKey','shiftKey']) assert.equal(active(event({[modifier]:true})), false);
+  assert.equal(make(null, false)(event()), false);
+  assert.equal(make({}, false)(event()), false);
+  assert.equal(calls, 1);
+});
+
 function routed() {
   const n = new Network(), a = n.add('host'), r = n.add('router'), b = n.add('host');
   n.configure(a.id, '192.168.1.10', 24); n.configure(b.id, '192.168.2.10', 24);
@@ -49,6 +68,25 @@ test('resolution requests and replies are not before/after comparisons', () => {
   assert.equal(Watch.frameRelationship(d,ip,{...ip,sip:ip.dip,dip:ip.sip,icmp:'Echo Reply'}),'response');
   const translated = {...ip,sip:'198.51.100.1'};
   assert.equal(Watch.frameRelationship(d,ip,translated,{after:translated}),'forwarded');
+});
+
+test('ARP release retains original incoming headers without transmitting watch metadata', () => {
+  const { n, r, reports } = routed();
+  const release = reports.find(report => report.device === r.id && report.frame?.type === 'ARP' && report.outgoingFrames.some(o => o.waitingEvidence?.frame));
+  assert.ok(release);
+  const out = release.outgoingFrames.find(o => o.waitingEvidence?.frame);
+  assert.equal(out.waitingEvidence.ingress, 'p0');
+  assert.equal(out.waitingEvidence.frame.ttl, 64);
+  assert.equal(out.frame.ttl, 63);
+  assert.notEqual(out.waitingEvidence.frame.src, out.frame.src);
+  assert.notEqual(out.waitingEvidence.frame.dst, out.frame.dst);
+  const local = reports.flatMap(report => report.outgoingFrames).find(o => o.waitingEvidence && !o.waitingEvidence.frame);
+  assert.ok(local.waitingEvidence.packet);
+  for (const report of reports) {
+    assert.equal(report.frame?._arpWaitEvidence, undefined);
+    for (const sent of report.outgoingFrames) assert.equal(sent.frame._arpWaitEvidence, undefined);
+  }
+  assert.ok(n.results.some(result => result.ok));
 });
 test('ARP releases expose separate protocol perspectives for hosts and routers', () => {
   const { n, reports } = routed();

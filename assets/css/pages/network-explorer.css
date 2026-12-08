@@ -2888,6 +2888,29 @@ body.external-panel-page[data-panel="examine"] {
   color: var(--muted);
   margin: 6px 0 12px;
 }
+.transport-section {
+  padding: 3px;
+}
+.transport-message {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-family: "Courier New", monospace;
+  max-height: 180px;
+  overflow-y: auto;
+}
+.frame-payload.transport-payload {
+  border-color: #c9bb9e;
+  background: #fcfaf5;
+}
+.transport-payload > .frame-layer-label {
+  color: #79613a;
+  background: #f4efe4;
+  border-bottom-color: #c9bb9e;
+}
+.transport-payload .packet-fields .frame-field,
+.transport-payload > .frame-message {
+  border-color: #d9cdb7;
+}
 @media (max-width: 680px) {
   .frame-comparison.has-outgoing {
     grid-template-columns: minmax(0, 1fr);

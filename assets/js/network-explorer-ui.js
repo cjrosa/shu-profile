@@ -4314,6 +4314,7 @@
       return false;
     }
     const doc = popup.document;
+    if (key === 'examine') doc.addEventListener('keydown', finishWatchShortcut, true);
     doc.title = title;
     const css = doc.createElement("link");
     css.rel = "stylesheet";
@@ -5637,7 +5638,7 @@
       if(pills.children.length)cell.append(pills);
     }
   }
-  function frameHeaderCard(frame, label, peer) {
+  function frameHeaderCard(frame, label, peer, datagramOnly = false) {
     const cell = (name, value, key) =>
       '<div class="frame-field' +
       (peer && peer.type === frame.type && peer[key] !== frame[key]
@@ -5684,7 +5685,7 @@
               "</div>"
             : "") +
           (frame.protocol === "TCP"
-            ? '<div class="packet-fields tcp-fields">' +
+            ? '<div class="transport-section"><div class="frame-payload transport-payload"><div class="frame-layer-label">TCP segment</div><div class="packet-fields tcp-fields">' +
               cell("Source port", frame.sport, "sport") +
               cell("Destination port", frame.dport, "dport") +
               cell("Flags", frame.flags, "flags") +
@@ -5693,29 +5694,12 @@
               cell("Payload bytes", frame.length, "length") +
               "</div>"
             : "") +
-          '<div class="frame-message">' +
+          (frame.protocol === "TCP" && !(frame.length > 0) ? "" :
+          '<div class="frame-message' + (frame.protocol === "TCP" ? ' transport-message' : '') + '">' +
           esc(
             frame.protocol === "TCP"
-              ? "TCP " +
-                  frame.sport +
-                  " to " +
-                  frame.dport +
-                  " | " +
-                  frame.flags +
-                  " | SEQ " +
-                  frame.seq +
-                  " | ACK " +
-                  frame.ack +
-                  " | " +
-                  frame.length +
-                  " bytes" +
-                  (frame.http
-                    ? " | HTTP " +
-                      (frame.http === "Request"
-                        ? "GET " + frame.path
-                        : frame.status)
-                    : "")
-              : frame.dns
+              ? (frame.tls ? 'TLS ' + frame.tls + (frame.tls === 'Application Data' ? ' (encrypted payload)' : '')
+                : frame.raw ?? (frame.http ? 'HTTP ' + (frame.http === 'Request' ? 'GET ' + frame.path : frame.status) : 'Application payload'))              : frame.dns
                 ? "DNS " +
                   frame.dns +
                   " | " +
@@ -5743,21 +5727,31 @@
           (frame.quote
             ? " | Original destination " + esc(frame.quote.dip)
             : "") +
-          "</div>" + (frame.protocol === "UDP" ? "</div></div>" : "");
+          "</div>") + (["TCP", "UDP"].includes(frame.protocol) ? "</div></div>" : "");
     return (
       '<article class="frame-header-card"><h4>' +
       esc(label) +
-      '</h4><div class="frame-layer-label">Ethernet II header</div><div class="ethernet-fields">' +
-      ethernet +
-      '</div><div class="frame-payload"><div class="frame-layer-label">' +
+      '</h4>' + (datagramOnly ? '' : '<div class="frame-layer-label">Ethernet II header</div><div class="ethernet-fields">' + ethernet + '</div>') +
+      '<div class="frame-payload"><div class="frame-layer-label">' +
       (frame.type === "ARP" ? "ARP message" : "IPv4 packet") +
       "</div>" +
       payload +
       "</div></article>"
     );
   }
+  function watchOutgoingLabel(frame, port) {
+    let purpose = '';
+    if (frame.protocol === 'TCP') {
+      if (frame.tls) purpose = 'TLS ' + ({ClientHello: 'ClientHello', 'Server handshake': 'server handshake', 'Client Finished': 'client Finished', 'Application Data': 'encrypted application data'}[frame.tls] || frame.tls);
+      else if (frame.http) purpose = 'HTTP ' + frame.http.toLowerCase();
+      else if (frame.length > 0) purpose = 'TCP application data';
+      else if (frame.flags === 'ACK') purpose = 'TCP acknowledgment';
+      else purpose = 'TCP ' + (frame.flags || 'segment');
+    }
+    return 'Outgoing - ' + port + (purpose ? ' | ' + purpose : '');
+  }
   function watchLpmDetails(report) {
-    const destination = report.frame?.dip || report.target;
+    const destination = report.routeDestination || report.frame?.dip || report.target;
     const binary = ip => {
       const octets = String(ip || '').split('.');
       return octets.length === 4 && octets.every(n => /^\d+$/.test(n) && +n <= 255)
@@ -5806,13 +5800,20 @@
       originated: ['New outgoing frame', 'The locally generated message is encapsulated for transmission.']
     };
     return '<div class="frame-comparison' + (forwarded.length || paired.length ? ' has-outgoing' : '') + '">' + incoming +
-      forwarded.map(o => frameHeaderCard(o.frame, 'Outgoing - ' + portName(o.port), r.frame)).join('') +
-      paired.map(o => frameHeaderCard(o.frame, 'Outgoing - ' + portName(o.port), null)).join('') + '</div>' +
+      forwarded.map(o => frameHeaderCard(o.frame, watchOutgoingLabel(o.frame, portName(o.port)), r.frame)).join('') +
+      paired.map(o => frameHeaderCard(o.frame, watchOutgoingLabel(o.frame, portName(o.port)), null)).join('') + '</div>' +
       paired.map(o => '<div class="frame-causal-explanation"><p>' + esc(messages[relation(o)][1]) + '</p></div>').join('') +
       separate.map(o => {
         const [title, explanation] = messages[relation(o)];
+        const waiting = o.waitingEvidence;
+        if (waiting && relation(o) === 'released') {
+          const before = waiting.frame || waiting.packet;
+          return '<div class="frame-causal-explanation"><strong>' + esc(title) + '</strong><p>' + esc(explanation) + ' The left panel shows the saved packet from before ARP completed, not the incoming ARP reply.</p></div><div class="frame-comparison has-outgoing">' +
+            frameHeaderCard(before, waiting.frame ? 'Incoming - ' + portName(waiting.ingress) + ' (before ARP wait)' : 'Pending datagram (locally originated)', null, !waiting.frame) +
+            frameHeaderCard(o.frame, watchOutgoingLabel(o.frame, portName(o.port)), before) + '</div>';
+        }
         return '<div class="frame-comparison frame-causal-stage"><div class="frame-causal-explanation"><strong>' + esc(title) + '</strong><p>' + esc(explanation) + '</p></div>' +
-          frameHeaderCard(o.frame, 'Outgoing - ' + portName(o.port), null) + '</div>';
+          frameHeaderCard(o.frame, watchOutgoingLabel(o.frame, portName(o.port)), null) + '</div>';
       }).join('') + '<p class="frame-schematic-note">Selected fields &middot; schematic' +
       (forwarded.length ? ' &middot; Highlighted fields changed on the forwarded packet' : '') + '</p>';
   }
@@ -7217,7 +7218,7 @@
 
     render();
     window.NetworkExplorerViewport?.fit();
-    say("Network arranged. Drag any device to fine-tune its position.");
+
   }
   const arrangeMenu = document.createElement("div");
   arrangeMenu.id = "arrange-menu";
@@ -7379,6 +7380,19 @@
       terminalNotice.hidden = false;
     }
   };
+  function finishWatchFlow() {
+    if (!staged || !simulationExamining) return;
+    fastForward();
+  }
+  function finishWatchShortcut(event) {
+    if (event.key !== 'F5' || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
+        !staged || !simulationExamining) return false;
+    event.preventDefault();
+    event.stopImmediatePropagation();
+    if (!event.repeat) finishWatchFlow();
+    return true;
+  }
+  $("finish-watch-flow").onclick = finishWatchFlow;
   $("continue").onclick = () => {
     const next = nextWatchPerspective();
     if (next) {
@@ -9379,6 +9393,7 @@
   pauseAnimation.setAttribute("aria-keyshortcuts", "Shift+F5");
   ospfStep.setAttribute("aria-keyshortcuts", "F10");
   document.addEventListener("keydown", (event) => {
+    if (finishWatchShortcut(event)) return;
     if (event.ctrlKey || event.altKey || event.metaKey ||
         !["F5", "F10"].includes(event.key) || (event.key === "F10" && event.shiftKey)) return;
     event.preventDefault();
