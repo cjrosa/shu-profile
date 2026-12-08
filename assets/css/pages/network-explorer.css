@@ -5681,10 +5681,10 @@ body[data-panel^="browser:"] .browser-tab {
 .watch-perspective-tabs { display:flex; align-items:flex-end; gap:3px; overflow-x:auto; border-bottom:1px solid var(--line); padding-top:3px; margin-bottom:10px; }
 .watch-perspective-tabs button { display:inline-flex; align-items:center; gap:4px; flex:none; white-space:nowrap; margin:0; padding:4px 7px; min-height:25px; font:600 11px/1.3 system-ui,sans-serif; color:var(--ink); border:1px solid var(--line); border-bottom:0; border-radius:6px 6px 0 0; background:transparent; }
 .watch-perspective-tabs button svg { width:14px; height:14px; flex:none; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round; }
-.watch-perspective-tabs button[aria-selected="true"] { color:var(--teal); background:transparent; border-color:var(--teal); }
-.watch-perspective-tabs button:hover { color:var(--teal); background:transparent; }
+.watch-perspective-tabs button[aria-selected="true"] { color:#245653; background:#dceeea; border-color:var(--teal); font-weight:750; box-shadow:inset 0 -3px 0 var(--teal); }
+.watch-perspective-tabs button:not([aria-selected="true"]):not(:disabled):hover { color:var(--teal); background:#f0f7f5; }
 .watch-perspective-tabs button:disabled { opacity:.4; color:var(--muted); cursor:default; background:transparent; border-color:var(--line); }
-.watch-perspective-tabs button.watch-category-off { opacity:.55; }
+.watch-perspective-tabs button.watch-category-off:not([aria-selected="true"]) { opacity:.55; }
 :is(#examine, .external-examine) > footer { flex-wrap:wrap; }
 #examine-category-watches { flex:1 1 auto; display:flex; align-items:center; flex-wrap:wrap; gap:5px; }
 #examine-category-watches ~ .examine-watch-control,
