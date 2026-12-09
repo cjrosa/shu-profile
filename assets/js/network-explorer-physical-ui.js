@@ -23,7 +23,7 @@
     const wire=c.wire, sender=n?.device(c.from)?.name||c.from||'Sender',receiver=n?.device(c.to)?.name||c.to||'Receiver';
     const content=wire?'<div class="physical-serializer '+esc(c.medium)+(c.reverse?' is-reverse':'')+'" data-wire="'+esc(JSON.stringify(wire))+'">'+
       frameStrip(wire,false,sender,n?.device(c.from))+
-      '<svg class="physical-wire-view" viewBox="0 0 600 96" role="img" aria-label="Whole frame serialization"><path class="physical-frame-leader" d="'+(c.reverse?'M612 0V47H593M7 48H-12V96':'M-12 0V47H7M593 48H612V96')+'"/><text x="30" y="27" text-anchor="middle">'+esc(c.reverse?receiver:sender)+'</text><text x="570" y="27" text-anchor="middle">'+esc(c.reverse?sender:receiver)+'</text>'+endpointIcon(30,n?.device(c.reverse?c.to:c.from))+endpointIcon(570,n?.device(c.reverse?c.from:c.to))+cableArtwork(c.medium)+'<g class="physical-medium-signal"></g><g class="physical-wire-stream"><text x="300" y="76" text-anchor="middle" class="physical-wire-bits">1 0 1 0 1 0 1 0</text></g><text x="300" y="91" text-anchor="middle" class="physical-byte-caption"></text></svg>'+
+      '<svg class="physical-wire-view" viewBox="0 0 600 96" role="img" aria-label="Whole frame serialization"><path class="physical-frame-leader" d="'+(c.reverse?'M612 0V47H593M7 48H-12V96':'M-12 0V47H7M593 48H612V96')+'"/><text x="30" y="27" text-anchor="middle">'+esc(c.reverse?receiver:sender)+'</text><text x="570" y="27" text-anchor="middle">'+esc(c.reverse?sender:receiver)+'</text>'+endpointIcon(30,n?.device(c.reverse?c.to:c.from))+endpointIcon(570,n?.device(c.reverse?c.from:c.to))+cableArtwork(c.medium)+'<g class="physical-cable-bits" aria-hidden="true"></g><g class="physical-medium-signal"></g><g class="physical-wire-stream"><text x="300" y="76" text-anchor="middle" class="physical-wire-bits">1 0 1 0 1 0 1 0</text></g><text x="300" y="91" text-anchor="middle" class="physical-byte-caption"></text></svg>'+
       frameStrip(wire,true,receiver,n?.device(c.to))+
       '<div class="physical-playback"><button type="button" data-physical-play aria-label="Pause serialization">'+controlIcon('Pause')+'</button><input type="range" step="0.125" min="0" max="'+wire.bytes.length+'" value="0" aria-label="Frame serialization position"><output class="physical-byte-count"></output></div>'+
       '</div>':'<p class="hint">Send a frame to inspect serialization.</p>';
@@ -39,12 +39,26 @@
       e.style.setProperty('--sent',fraction*100+'%');e.classList.toggle('is-sent',fraction>=1);e.classList.toggle('is-scanning',!done&&index>=start&&index<start+length);
       e.querySelector('i').style.left=Math.min(96,fraction*100)+'%';
     });
-    const byte=wire.bytes[index];
+    const generatedPayload=wire.bytes[index]===null&&field?.name==='Payload';
+    // Stable illustrative payload bytes: replay and receive show the same bits.
+    let payloadSeed=(index+1)^total;
+    if(generatedPayload){payloadSeed=Math.imul(payloadSeed^0x9e3779b9,0x85ebca6b);payloadSeed=Math.imul(payloadSeed^(payloadSeed>>>13),0xc2b2ae35);payloadSeed^=payloadSeed>>>16;}
+    const byte=generatedPayload?payloadSeed&255:wire.bytes[index];
     const bits=byte===null?Array(8).fill(null):byte.toString(2).padStart(8,'0').split('').reverse().map(Number);
     const phase=state.position-Math.floor(state.position),active=Math.min(7,Math.floor(phase*8)),reverse=el.classList.contains('is-reverse');
+    const flow=el.querySelector('.physical-cable-bits');
+    if(flow){
+      const offset=(state.position/total*420)%14;
+      flow.innerHTML=done?'':[[59,140],[458,545]].map(([start,end])=>
+        Array.from({length:Math.ceil((end-start)/14)},(_,i)=>{
+          const distance=i*14+offset;
+          const x=reverse?end-distance:start+distance;
+          return x>start&&x<end?'<circle cx="'+x.toFixed(2)+'" cy="47" r="2.2"/>':'';
+        }).join('')).join('');
+    }
     const xFor=i=>186+(reverse?7-i:i)*32;
     el.querySelector('.physical-wire-bits').innerHTML=done?'':bits.map((bit,i)=>'<tspan x="'+xFor(i)+'" class="'+(i<active?'is-past':i===active?'is-current':'')+'">'+(bit===null?'?':bit)+'</tspan>').join('');
-    el.querySelector('.physical-byte-caption').textContent=done?'':field.name+' / byte '+(index-field.start+1)+(byte===null?' / unmodeled':' / 0x'+byte.toString(16).padStart(2,'0').toUpperCase());
+    el.querySelector('.physical-byte-caption').textContent=done?'':field.name+' / byte '+(index-field.start+1)+(byte===null?' / unmodeled':' / 0x'+byte.toString(16).padStart(2,'0').toUpperCase())+(generatedPayload?' / simulated data':'');
     el.querySelector('input').value=state.position;
     el.querySelector('output').textContent=Math.min(total,Math.floor(state.position))+' / '+total+' B';
     const signal=el.querySelector('.physical-medium-signal');
@@ -75,12 +89,12 @@
     if(attached.has(document))return;attached.add(document);
     document.addEventListener('click',e=>{const button=e.target.closest('[data-physical-play]');if(!button)return;const el=button.closest('.physical-serializer'),state=getPlayback(el);if(state.position>=state.wire.bytes.length){state.position=0;state.paused=false;}else state.paused=!state.paused;paint(el,state);});
     document.addEventListener('input',e=>{if(!e.target.matches('.physical-playback input'))return;const el=e.target.closest('.physical-serializer'),state=getPlayback(el);state.position=Number(e.target.value);state.paused=true;paint(el,state);});
-    const timer=root.setInterval(()=>{if(document.defaultView?.closed){root.clearInterval(timer);return;}document.querySelectorAll('.physical-serializer').forEach(el=>{if(!el.getClientRects().length||document.hidden)return;const state=getPlayback(el);paint(el,state);if(!state.paused)state.position=Math.min(state.wire.bytes.length,state.position+state.wire.bytes.length/100);});},40);
+    const timer=root.setInterval(()=>{if(document.defaultView?.closed){root.clearInterval(timer);return;}document.querySelectorAll('.physical-serializer').forEach(el=>{if(!el.getClientRects().length||document.hidden||el.closest('.physical-evidence-disclosure:not([open])'))return;const state=getPlayback(el);paint(el,state);if(!state.paused)state.position=Math.min(state.wire.bytes.length,state.position+state.wire.bytes.length/100);});},40);
   }
   function metrics(t){return '<dl class="physical-metrics"><div><dt>Serialization</dt><dd>'+time(t.serializationMs)+'</dd></div><div><dt>Propagation</dt><dd>'+time(t.propagationMs)+'</dd></div>'+(t.queueMs!==undefined?'<div><dt>Waiting for link</dt><dd>'+time(t.queueMs)+'</dd></div>':'')+'</dl>';}
   function evidence(t,n,label){
     const timing=t.blocked?'':'<div class="physical-timing-line"><span>'+esc(t.medium)+' &middot; '+esc(t.rateMbps)+' Mb/s &middot; '+esc(t.lengthM)+' m</span><span>'+esc(t.frameBytes)+' B + 8 B preamble/SFD</span><span>Serialize <b>'+time(t.serializationMs)+'</b></span><span>Propagate <b>'+time(t.propagationMs)+'</b></span><span>Queue <b>'+time(t.queueMs||0)+'</b></span></div>';
-    return '<section class="physical-evidence"><div class="physical-evidence-heading"><h3>'+glyph(t.medium)+esc(label)+'</h3>'+timing+'</div>'+(t.blocked?'<p class="decision">'+esc(t.reason)+'</p>':diagram(t,true,n))+'</section>';
+    return '<section class="physical-evidence"><details class="physical-evidence-disclosure" open><summary class="physical-evidence-heading"><svg class="physical-evidence-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg><h3>'+glyph(t.medium)+esc(label)+'</h3>'+timing+'</summary>'+(t.blocked?'<p class="decision">'+esc(t.reason)+'</p>':diagram(t,true,n))+'</details></section>';
   }
   function watch(n,r){return (r.physical?evidence(r.physical,n,'Received frame'):'')+(r.physicalSent||[]).map(t=>evidence({...t,reverse:!!r.physical&&t.from===r.physical.to&&t.to===r.physical.from},n,t.blocked?'Link unavailable':'Outgoing frame')).join('');}
   function mount(container,n,l,{styleSelect,change}){

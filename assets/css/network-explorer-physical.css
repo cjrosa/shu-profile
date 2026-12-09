@@ -238,3 +238,16 @@ section.physical-evidence { margin:10px 0; padding:0; border:0; border-radius:0;
 #examine-body .physical-serializer .physical-frame-field>code *,
 .physical-serializer .physical-frame-field>code,
 .physical-serializer .physical-frame-field>code * { font-family:Consolas,'Courier New',monospace; font-size:11px; font-weight:400; font-style:normal; line-height:1.35; letter-spacing:normal; }
+.physical-evidence-disclosure { margin:0; padding:0; border:0; }
+.physical-evidence-disclosure > summary { cursor:pointer; list-style:none; }
+.physical-evidence-disclosure > summary::-webkit-details-marker { display:none; }
+.physical-evidence-heading .physical-evidence-chevron { width:13px; height:13px; flex:none; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.physical-evidence-disclosure[open] > summary .physical-evidence-chevron { transform:rotate(90deg); }
+.physical-evidence-disclosure > summary:focus-visible { outline:1px solid var(--teal); outline-offset:2px; }
+/* Solid bit-flow markers on the cable leads, synchronized with playback. */
+.physical-serializer .physical-cable-bits circle { fill:#956220; stroke:none; }
+.physical-serializer.fiber .physical-cable-bits circle { fill:#2383b8; }
+/* Use the smaller playback gap on both sides, without stacked section margins. */
+#examine-body section.physical-evidence { margin-block:0; }
+#examine-body .physical-evidence .physical-transmission-inline { margin:0; padding:10px 0 0; }
+#examine-body .physical-evidence .physical-playback { margin:0 auto; padding-block:2px; }
