@@ -2788,7 +2788,8 @@ body.external-panel-page[data-panel="examine"] {
 .lpm-ruler .lpm-bit.mismatch { border-color:#a73558; background:#fce5ed; color:#8d2044; }
 .lpm-selected-check { width:16px; height:16px; margin-right:3px; vertical-align:-3px; fill:none; stroke:#278052; stroke-width:2.5; stroke-linecap:round; stroke-linejoin:round; }
 #examine-body .watch-address { font-family:"Courier New", Courier, monospace; font-size:inherit; }
-#examine-title { display:flex; align-items:center; gap:6px; }
+#examine-title { display:flex; align-items:center; gap:4px; }
+#examine-title > * { align-self:center; }
 #examine-title > span:last-child { min-width:0; }
 #examine-title .watch-title-device { flex:none; font:inherit; padding:2px 9px; gap:6px; margin:0; vertical-align:middle; }
 #examine-title .watch-title-device svg { width:24px; height:24px; }
@@ -5064,7 +5065,7 @@ body[data-panel^="browser:"] .browser-tab {
   width: 36px;
   height: 36px;
 }
-:is(#network-tooltip, .pinned-note).note-tooltip {
+:is(#network-tooltip, .pinned-note, .watch-note-card).note-tooltip {
   --note-paper: #fff6cf;
   --note-ink: #66562b;
   background: var(--note-paper);
@@ -5078,15 +5079,15 @@ body[data-panel^="browser:"] .browser-tab {
   white-space: normal;
   font-weight: 400;
 }
-:is(#network-tooltip, .pinned-note).note-tooltip.blue {
+:is(#network-tooltip, .pinned-note, .watch-note-card).note-tooltip.blue {
   --note-paper: #e5f1ff;
   --note-ink: #365c82;
 }
-:is(#network-tooltip, .pinned-note).note-tooltip.green {
+:is(#network-tooltip, .pinned-note, .watch-note-card).note-tooltip.green {
   --note-paper: #e8f5e8;
   --note-ink: #3f6947;
 }
-:is(#network-tooltip, .pinned-note).note-tooltip.pink {
+:is(#network-tooltip, .pinned-note, .watch-note-card).note-tooltip.pink {
   --note-paper: #fce8f0;
   --note-ink: #88516a;
 }
@@ -5192,7 +5193,7 @@ body[data-panel^="browser:"] .browser-tab {
   border: 1px solid var(--line);
   border-radius: 6px;
 }
-:is(#network-tooltip, .pinned-note).note-tooltip {
+:is(#network-tooltip, .pinned-note, .watch-note-card).note-tooltip {
   pointer-events: auto;
 }
 .note-tooltip-content .note-mention-link {
@@ -9320,9 +9321,19 @@ body:not(.external-panel-page) #left-panel > .unified-palette {
   padding: 3px;
 }
 .view-controls #speed-toggle {
+  box-sizing: border-box;
+  height: 100%;
+  min-height: 0;
+  padding: 0 3px;
+}
+.view-controls .speed-picker {
+  box-sizing: border-box;
   height: var(--canvas-button-size);
-  min-height: var(--canvas-button-size);
-  padding: 2px 6px;
+  padding: 0 2px 0 5px;
+  gap: 3px;
+}
+.view-controls .speed-picker #speed-toggle {
+  gap: 4px;
 }
 /* Give the Save divider the same breathing room as the Home divider. */
 .canvas-network-actions #clear-state {
@@ -10511,9 +10522,43 @@ body[data-platform="paloalto"] #inspector .vlan-row { grid-template-columns:minm
   stroke-width: 2;
 }
 
+.watch-device-notes {
+  margin: 0 0 8px;
+  color: var(--muted, #68788d);
+  font-size: 12px;
+}
+.watch-device-notes > summary {
+  cursor: pointer;
+  width: fit-content;
+  padding: 3px 0;
+}
+.watch-device-notes > summary .note-symbol {
+  width: 14px;
+  height: 16px;
+  margin: 0 5px;
+  vertical-align: middle;
+}
+.watch-device-notes-content {
+  margin-top: 4px;
+  padding: 0 10px;
+  border-left: 2px solid #d8e2ec;
+  max-height: 180px;
+  overflow: auto;
+  color: var(--text, #303d4e);
+}
+.watch-device-notes-content article {
+  padding: 5px 0;
+}
+.watch-device-notes-content article + article {
+  border-top: 1px solid #d8e2ec;
+}
+.watch-device-note-text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
 .inventory-attention-ring circle {
   fill: none;
-  stroke: #397ac2;
+  stroke: var(--attention-color, #397ac2);
   stroke-width: 2.5px;
   vector-effect: non-scaling-stroke;
   transform-box: fill-box;
@@ -11033,3 +11078,98 @@ body[data-platform="paloalto"] #inspector .vlan-row { grid-template-columns:minm
 @keyframes email-beta-door { 0%,66%,80%,84%,98%,100% { transform:translateY(0) scaleY(1); } 72%,74%,90%,92% { transform:translateY(5px) scaleY(2.5); } }
 @keyframes email-mail-flag { 0%,19%,57%,100% { transform:rotate(90deg); } 27%,49% { transform:rotate(0deg); } }
 @keyframes email-beta-flag { 0%,68%,98%,100% { transform:rotate(90deg); } 76%,90% { transform:rotate(0deg); } }
+
+/* Watch notes reuse the canvas note card, one at a time. */
+.watch-device-notes > summary { display:flex; align-items:center; gap:4px; list-style:none; }
+.watch-device-notes > summary::-webkit-details-marker { display:none; }
+.watch-notes-chevron, .watch-notes-navigation svg { width:16px; height:16px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.watch-notes-chevron { transition:transform .15s; }
+.watch-device-notes[open] > summary .watch-notes-chevron { transform:rotate(90deg); }
+.watch-device-notes-content { border:0; padding:4px 0; max-height:none; overflow:visible; }
+#examine-body .watch-note-card { width:100%; max-width:460px; min-width:0; padding:0; margin:0 auto; font-size:11px; }
+#examine-body .watch-note-card[hidden] { display:none; }
+#examine-body .watch-note-card .note-tooltip-heading { margin:0; padding:5px 8px; gap:5px; font-size:12px; }
+#examine-body .watch-note-card .note-tooltip-heading svg { width:16px; height:18px; }
+#examine-body .watch-note-card .note-tooltip-content { max-height:240px; overflow:auto; font-size:11px; line-height:1.4; }
+#examine-body .watch-note-card .note-tooltip-body { padding:6px 8px; }
+#examine-body .watch-note-card .note-mention-link { font-size:10px; }
+#examine-body .watch-note-card .note-tags-footer { display:flex; flex-wrap:wrap; justify-content:flex-start; gap:4px; padding:5px 8px; font-size:10px; }
+#examine-body .watch-note-card .note-tags-footer .note-tag { flex:0 0 auto; width:auto; padding:1px 5px; }
+.watch-notes-navigation { display:flex; align-items:center; justify-content:center; gap:10px; margin-top:7px; }
+.watch-notes-navigation button { display:inline-flex; align-items:center; justify-content:center; padding:4px; }
+/* Compact header disclosure beside the watched device. */
+#examine-title .watch-notes-pill {
+  display:inline-flex; align-items:center; gap:4px; vertical-align:middle;
+  margin:0; padding:3px 8px; border:1px solid #b8ccdf; border-radius:999px;
+  background:#edf4fa; color:#526d88; font:600 11px system-ui,sans-serif;
+  cursor:pointer; white-space:nowrap;
+}
+#examine-title .watch-notes-pill:hover,
+#examine-title .watch-notes-pill[aria-expanded="true"] { background:#dceaf6; }
+#examine-title .watch-notes-pill .note-symbol { width:14px; height:16px; margin:0; }
+#examine-title .watch-notes-pill .watch-notes-chevron { width:12px; height:12px; }
+#examine-title .watch-notes-pill[aria-expanded="true"] .watch-notes-chevron { transform:rotate(90deg); }
+#examine-body .watch-device-notes[hidden] { display:none; }
+#examine-title .watch-title-device,
+#examine-title .watch-notes-pill {
+  box-sizing:border-box; height:30px; min-height:30px; align-self:center;
+}
+#examine-title .watch-notes-pill { padding:2px 8px; line-height:1; }
+#examine-title .watch-notes-count {
+  display:inline-flex; align-items:center; justify-content:center;
+  min-width:15px; height:15px; box-sizing:border-box; padding:0 4px;
+  border-radius:999px; background:#cbddec; color:#405b77;
+  font:700 9px/1 system-ui,sans-serif;
+}
+/* Horizontal, selectable note deck. */
+.watch-note-stack { position:relative; isolation:isolate; max-width:460px; margin:0 auto; }
+.watch-note-stack:has(.watch-note-card:nth-child(2)) { max-width:488px; padding-right:28px; }
+.watch-note-stack:has(.watch-note-card:nth-child(3)) { max-width:516px; padding-right:56px; }
+#examine-body .watch-note-stack .watch-note-card { position:relative; z-index:3; margin:0; box-shadow:0 2px 7px #233b5014; }
+#examine-body .watch-note-stack .watch-note-card[data-stack-depth="1"],
+#examine-body .watch-note-stack .watch-note-card[data-stack-depth="2"] {
+  position:absolute; inset:0 28px 0 0; width:auto; max-width:none; overflow:hidden; box-shadow:none;
+}
+#examine-body .watch-note-stack:has(.watch-note-card:nth-child(3)) .watch-note-card:not([data-stack-depth="0"]) { right:56px; }
+#examine-body .watch-note-stack .watch-note-card[data-stack-depth="1"] { transform:translateX(28px); z-index:2; }
+#examine-body .watch-note-stack .watch-note-card[data-stack-depth="2"] { transform:translateX(56px); z-index:1; }
+#examine-body .watch-note-preview {
+  position:absolute; inset:0 0 0 auto; width:28px; min-width:0; padding:8px;
+  border:0; border-radius:0; background:transparent; color:inherit;
+  font:600 11px/1.3 system-ui,sans-serif; writing-mode:vertical-rl;
+  text-align:left; overflow:hidden; text-overflow:ellipsis; white-space:nowrap;
+}
+#examine-body .watch-note-preview:hover { background:#ffffff55; }
+#examine-body .watch-note-preview[hidden] { display:none; }
+#examine-body .watch-note-card:not([data-stack-depth="0"]) > :not(.watch-note-preview) { visibility:hidden; }
+#examine-body .watch-device-notes { margin:0 0 2px; }
+#examine-body .watch-device-notes-content { margin:0; padding:2px 0 0; }
+#examine-body .watch-notes-navigation { gap:4px; margin-top:3px; color:var(--muted); font-size:10px; line-height:1; }
+#examine-body .watch-notes-navigation button {
+  width:22px; height:22px; min-width:0; min-height:0; padding:3px;
+  border:0; border-radius:4px; background:transparent; color:inherit; box-shadow:none;
+}
+#examine-body .watch-notes-navigation button:hover { background:#e7eef5; color:var(--ink); }
+#examine-body .watch-notes-navigation button:focus-visible { outline:1px solid #6c8cab; outline-offset:1px; }
+#examine-body .watch-notes-navigation svg { width:12px; height:12px; }
+#examine-body .watch-note-preview {
+  display:flex; align-items:center; justify-content:flex-start; gap:6px; padding:8px 5px;
+}
+#examine-body .watch-note-preview .note-symbol {
+  flex:none; width:14px; height:16px; margin:0; transform:rotate(90deg);
+}
+#examine-body .watch-note-preview > span { overflow:hidden; text-overflow:ellipsis; }
+#examine-body .watch-note-preview[hidden] { display:none; }
+/* Keep short notes tall enough for the adjacent vertical titles. */
+#examine-body .watch-note-stack .watch-note-card { min-height:150px; }
+/* Bring the first palette category closer to the header. */
+#left-panel .unified-palette > #palette-title { margin-bottom:2px; }
+#left-panel .unified-palette > #palette-title + section { padding-top:2px; }
+/* Compact port configuration chrome with illustrated device pills. */
+#port-config .port-config-header { padding:6px 12px; min-height:0; gap:8px; }
+#port-config .port-config-header h2 { display:flex; align-items:center; gap:4px; margin:0; padding:0; font-size:13px; }
+#port-config .port-config-header .examine-watch-control { margin:0; padding:2px 5px; min-height:0; font-size:11px; }
+#port-config .frame-device-pill { vertical-align:middle; margin:0; padding:2px 6px; font-size:11px; line-height:1.3; }
+#port-config .frame-device-pill svg { width:20px; height:20px; }
+#port-config footer { padding:5px 12px; margin-top:6px; gap:5px; }
+#port-config footer button { min-height:26px; padding:3px 9px; font-size:11px; }

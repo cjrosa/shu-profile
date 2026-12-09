@@ -2201,6 +2201,21 @@
   });
   document.body.append(portConfig);
   portConfig.addEventListener("close", () => { if (!portConfig.open) portConfig.innerHTML = ""; });
+  function bindDialogEscape(doc) {
+    doc.addEventListener('keydown', event => {
+      if (event.key !== 'Escape') return;
+      const dialog = event.target.closest?.('dialog[open]') || [...doc.querySelectorAll('dialog[open]')].at(-1);
+      const detachedWatch = doc.body.dataset.panel === 'examine';
+      if (!dialog && !detachedWatch) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      // Watch is a simulation pause, never an implicit Continue or Finish.
+      if (dialog?.id === 'examine' || (!dialog && detachedWatch)) return;
+      if (typeof dialog.requestClose === 'function') dialog.requestClose();
+      else if (dialog.dispatchEvent(new doc.defaultView.Event('cancel', {cancelable:true}))) dialog.close();
+    }, true);
+  }
+  bindDialogEscape(document);
   function styleVlanDropdown(d, select = $("port-vlan"), caption = null) {
     const label = select.parentElement,
       wrap = document.createElement("div");
@@ -2326,13 +2341,13 @@
     );
     portConfig.innerHTML =
       '<div class="port-config-header"><h2>' +
-      esc(d.name) +
+      watchDevicePill(d) +
       " / " +
       esc(p.name) +
       '</h2><label class="examine-watch-control"><input id="port-admin" type="checkbox" role="switch" ' +
       (p.enabled ? "checked" : "") +
       '><span class="watch-switch-track" aria-hidden="true"></span><span>Enabled</span></label></div><p>Connected to: ' +
-      esc(peer ? peer.name + " / " + peerPort.name : "Not connected") +
+      (peer ? watchDevicePill(peer) + ' / ' + esc(peerPort.name) : 'Not connected') +
       "</p>" +
       ('<p class="port-mac-address">MAC address: <code>' + esc(p.mac) + '</code><button type="button" id="copy-port-mac" class="vlan-icon-button" aria-label="Copy MAC address" title="Copy MAC address"><svg viewBox="0 0 24 24" aria-hidden="true"><rect x="8" y="8" width="12" height="13" rx="2"/><path d="M16 8V5a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v9a2 2 0 0 0 2 2h3"/></svg></button></p>') +
       (d.type === "host" ? hostAddressFields(d) : d.type === "switch"
@@ -4304,6 +4319,7 @@
     doc.head.append(style);
     doc.body.classList.add("external-panel-page");
     doc.body.dataset.panel = key;
+    bindDialogEscape(doc);
     const header = doc.createElement("header");
     header.className = "external-panel-header";
     const heading = doc.createElement("div");
@@ -4335,6 +4351,7 @@
     const host = doc.createElement("div");
     host.id = "external-content";
     doc.body.append(host);
+    if (key === 'examine') bindWatchNotes(host);
     if (key === "events") NetworkExplorerCapture.bindScroll(host);
     bindHistoryEvents(doc);
     if (key === "terminal") { installCliIpPicker(doc); bindTerminalPicker(doc); bindTerminalFocus(doc); }
@@ -4392,6 +4409,10 @@
       if (original) original.value = e.target.value;
     });
     host.addEventListener('toggle', e => {
+      if (key === 'examine' && e.target.id === 'watch-device-notes') {
+        const original = $('watch-device-notes');
+        if (original && original.open !== e.target.open) original.open = e.target.open;
+      }
       const stage=e.target.dataset?.operationStage;
       if(key==='operations'&&stage){const original=operationsPanel.querySelector('[data-operation-stage="'+stage+'"]');if(original&&original.open!==e.target.open)original.open=e.target.open;}
     },true);
@@ -4589,6 +4610,78 @@
     });
   }
   bindWatchPillLocate($('examine'));
+  bindWatchPillLocate(portConfig);
+  function updateWatchNoteStack(notes, index) {
+    const cards = [...notes.querySelectorAll('.watch-note-card')];
+    cards.forEach((card, i) => {
+      const depth = (i - index + cards.length) % cards.length;
+      card.hidden = depth > 2;
+      card.inert = false;
+      card.querySelectorAll('.note-tooltip-heading, .note-tooltip-content').forEach(part => { part.inert = depth !== 0; });
+      const preview = card.querySelector('[data-note-select]');
+      if (preview) preview.hidden = depth === 0;
+      card.dataset.stackDepth = String(Math.min(depth, 3));
+    });
+    const position = notes.querySelector('.watch-note-position');
+    if (position) position.textContent = (index + 1) + ' / ' + cards.length;
+  }
+  function bindWatchNotes(root) {
+    root.ownerDocument.addEventListener('keydown', event => {
+      if (!event.ctrlKey || event.altKey || event.metaKey || event.key.toLowerCase() !== 'n') return;
+      if (!root.isConnected || !root.getClientRects().length || (root.matches('dialog') && !root.open)) return;
+      const toggle = root.querySelector('[data-watch-notes-toggle]');
+      const panel = root.querySelector('#watch-device-notes');
+      if (!toggle || !panel || (event.shiftKey && panel.hidden)) return;
+      event.preventDefault();
+      event.stopImmediatePropagation();
+      if (event.repeat) return;
+      const cards = [...panel.querySelectorAll('.watch-note-card')];
+      const index = cards.findIndex(card => card.dataset.stackDepth === '0');
+      if (panel.hidden) {
+        updateWatchNoteStack(panel, 0);
+        toggle.click();
+      } else if (event.shiftKey) {
+        updateWatchNoteStack(panel, (index - 1 + cards.length) % cards.length);
+      } else if (index < cards.length - 1) {
+        updateWatchNoteStack(panel, index + 1);
+      } else {
+        toggle.click();
+      }
+    }, true);
+    root.addEventListener('click', event => {
+      const toggle = event.target.closest('[data-watch-notes-toggle]');
+      if (toggle) {
+        const panel = root.querySelector('#watch-device-notes');
+        if (!panel) return;
+        panel.hidden = !panel.hidden;
+        toggle.setAttribute('aria-expanded', String(!panel.hidden));
+        const original = $('watch-device-notes');
+        if (original && original !== panel) {
+          original.hidden = panel.hidden;
+          document.querySelector('[data-watch-notes-toggle]')?.setAttribute('aria-expanded', String(!panel.hidden));
+        }
+        return;
+      }
+      const notes = event.target.closest('.watch-device-notes');
+      if (!notes) return;
+      const preview = event.target.closest('[data-note-select]');
+      if (preview) { updateWatchNoteStack(notes, Number(preview.dataset.noteSelect)); return; }
+      const step = event.target.closest('[data-note-step]');
+      if (step) {
+        const cards = [...notes.querySelectorAll('.watch-note-card')];
+        const index = (cards.findIndex(card => card.dataset.stackDepth === '0') + Number(step.dataset.noteStep) + cards.length) % cards.length;
+        updateWatchNoteStack(notes, index);
+        notes.querySelector('.watch-note-position').textContent = (index + 1) + ' / ' + cards.length;
+      }
+      const command = event.target.closest('[data-note-command]');
+      if (command) document.dispatchEvent(new CustomEvent('note-command-fill', {detail:{device:command.dataset.commandDevice, command:command.dataset.noteCommand}}));
+      else {
+        const device = event.target.closest('.note-mention-link[data-device-id]');
+        if (device) navigateNoteDevice(device.dataset.deviceId);
+      }
+    });
+  }
+  bindWatchNotes($('examine'));
   function noteTarget(id) {
     return net.device(id) || applications().find((a) => a.id === id);
   }
@@ -6087,6 +6180,58 @@
           : "");
     if (!appWatch && !watchApp) buildWatchPerspectives(d, r);
     else if (['mailserver','mailclient'].includes(watchApp)) buildCategoryWatchControls(d, watchApp);
+    const attachedNotes = (net.notes || []).filter(note => note.target === d.id);
+    if (attachedNotes.length) {
+      const notes = document.createElement('div');
+      notes.id = 'watch-device-notes';
+      notes.className = 'watch-device-notes';
+      notes.hidden = true;
+      notes.innerHTML = '<div class="watch-device-notes-content"></div>';
+      const toggle = document.createElement('button');
+      toggle.type = 'button';
+      toggle.className = 'watch-notes-pill';
+      toggle.dataset.watchNotesToggle = '';
+      toggle.setAttribute('aria-controls', notes.id);
+      toggle.setAttribute('aria-expanded', 'false');
+      toggle.setAttribute('aria-keyshortcuts', 'Control+n Control+Shift+n');
+      toggle.title = 'Ctrl+N: open, next note, then close. Ctrl+Shift+N: previous note when open.';
+      toggle.setAttribute('aria-label', 'Show or hide notes attached to ' + d.name);
+      toggle.innerHTML = noteSymbol() + '<span>Notes</span><span class="watch-notes-count">' + attachedNotes.length + '</span><svg class="watch-notes-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
+      $('examine-title').querySelector('.watch-title-device').after(toggle);
+      const content = notes.querySelector('.watch-device-notes-content');
+      const stack = document.createElement('div');
+      stack.className = 'watch-note-stack';
+      content.append(stack);
+      attachedNotes.forEach((note, index) => {
+        const card = document.createElement('article');
+        card.className = 'watch-note-card note-tooltip ' + (['yellow','blue','green','pink'].includes(note.color) ? note.color : 'yellow');
+        card.hidden = index !== 0;
+        card.innerHTML = '<div class="note-tooltip-heading">' + noteSymbol() + '<strong>' + esc(note.title?.trim() || 'Note') + '</strong></div>';
+        const source = document.createElement('div');
+        source.dataset.noteMentions = JSON.stringify(noteMentions(note));
+        source.dataset.noteTags = JSON.stringify(note.tags || []);
+        source.dataset.noteCommandDevice = note.target || '';
+        card.append(window.NetworkExplorerNoteContent(source, note.text || 'Empty note'));
+        card.querySelectorAll('button').forEach(button => { button.onclick = null; });
+        const preview = document.createElement('button');
+        preview.type = 'button';
+        preview.className = 'watch-note-preview';
+        preview.dataset.noteSelect = String(index);
+        const previewTitle = note.title?.trim() || 'Note ' + (index + 1);
+        preview.innerHTML = noteSymbol() + '<span>' + esc(previewTitle) + '</span>';
+        preview.setAttribute('aria-label', 'Show ' + previewTitle);
+        card.append(preview);
+        stack.append(card);
+      });
+      updateWatchNoteStack(notes, 0);
+      if (attachedNotes.length > 1) {
+        const nav = document.createElement('div');
+        nav.className = 'watch-notes-navigation';
+        nav.innerHTML = '<button type="button" data-note-step="-1" aria-label="Previous note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m15 5-7 7 7 7"/></svg></button><span class="watch-note-position" aria-live="polite">1 / ' + attachedNotes.length + '</span><button type="button" data-note-step="1" aria-label="Next note"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg></button>';
+        content.append(nav);
+      }
+      $('examine-body').prepend(notes);
+    }
     watchAddressPills($('examine-body'));
     formatWatchAddresses($('examine-body'));
     syncWatchAdvance();
