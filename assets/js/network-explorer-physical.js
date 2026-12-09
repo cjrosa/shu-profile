@@ -104,7 +104,7 @@
       // Full duplex: opposite directions have independent serializers. Keep the
       // existing one-tick processing budget, then add physical wire time.
       const ready=this.clock+1,start=Math.max(ready,this.physicalBusy[key]||0),queueMs=start-ready;
-      const details={link:l.id,from:d.id,to:event.device,port:wirePort,sample:headerSample(event.frame),wire:serializeFrame(event.frame),frameLabel:frame.type==='ARP'?'ARP '+(frame.op||''):frame.icmp?'ICMP '+frame.icmp:frame.protocol||frame.type,...c,...t,queueMs,start,end:start+t.serializationMs+t.propagationMs};
+      const details={link:l.id,from:d.id,to:event.device,port:wirePort,sample:headerSample(event.frame),wire:serializeFrame(event.frame),transport:['TCP','UDP'].includes(event.frame.protocol)?{protocol:event.frame.protocol,sport:event.frame.sport,dport:event.frame.dport,flags:event.frame.flags,seq:event.frame.seq,ack:event.frame.ack,window:event.frame.window}:null,frameLabel:frame.type==='ARP'?'ARP '+(frame.op||''):frame.icmp?'ICMP '+frame.icmp:frame.protocol||frame.type,...c,...t,queueMs,start,end:start+t.serializationMs+t.propagationMs};
       this.physicalBusy[key]=start+t.serializationMs+t.ifgMs;
       event.time=details.end;event.physical=clone(details);
       this.queue.sort((a,b)=>a.time-b.time||a.order-b.order);

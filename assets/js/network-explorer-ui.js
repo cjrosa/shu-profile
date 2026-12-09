@@ -6009,7 +6009,19 @@
     const physicalDescriptions = [...(r.physical ? [r.physical] : []), ...(r.physicalSent || [])];
     const physicalPurpose = [...new Set(physicalDescriptions.map(t => {
       const endpoint = id => net.device(id) ? watchDevicePill(net.device(id)) : esc(id);
-      return endpoint(t.from) + ' &rarr; ' + endpoint(t.to) + ' &middot; ' + esc(t.frameLabel || 'Ethernet frame');
+      const transport = t.transport;
+      const info = [];
+      if (transport) {
+        if (transport.sport != null && transport.dport != null) info.push(transport.sport + ' \u2192 ' + transport.dport);
+        if (transport.protocol === 'TCP') {
+          if (transport.flags) info.push(transport.flags);
+          if (transport.seq != null) info.push('Seq ' + transport.seq);
+          if (transport.ack != null) info.push('Ack ' + transport.ack);
+          if (transport.window != null) info.push('Win ' + transport.window);
+        }
+      }
+      return endpoint(t.from) + ' &rarr; <span class="physical-message-description"><strong>' + esc(t.frameLabel || 'Ethernet frame') + '</strong>' +
+        (info.length ? ' <span class="physical-message-details">' + esc(info.join(' \u00b7 ')) + '</span>' : '') + '</span> &rarr; ' + endpoint(t.to);
     }))].join('<br>') || esc(purpose.physical);
     const selectors = {physical:'.physical-evidence',arp:'.frame-comparison,.frame-schematic-note,.watch-table-evidence,.decision',routing:'.watch-routing-evidence,.watch-ospf-evidence,.decision',switching:'.frame-comparison,.watch-table-evidence,.decision',nat:'.nat-evidence,.decision',firewall:'.firewall-examine,.decision',icmp:'.frame-comparison,.frame-schematic-note,.decision',tcp:'.frame-comparison,.frame-schematic-note,.decision',udp:'.frame-comparison,.frame-schematic-note,.decision',other:'.frame-comparison,.watch-table-evidence,.decision'};
     body.innerHTML = '<div class="watch-perspective-tabs" role="tablist" aria-label="Watch perspectives">' + keys.map(key => '<button type="button" role="tab" id="watch-tab-' + key + '" data-watch-perspective="' + key + '" aria-controls="watch-perspective-' + key + '" aria-selected="' + (key === first) + '" tabindex="' + (key === first ? '0' : '-1') + '">' + tabLabel(key) + '</button>').join('') + '</div>' + keys.map(key => '<div role="tabpanel" id="watch-perspective-' + key + '" aria-labelledby="watch-tab-' + key + '" tabindex="0"' + (key === first ? '' : ' hidden') + '><p class="watch-perspective-purpose">' + (key === 'physical' ? physicalPurpose : esc(purpose[key])) + '</p>' + (relevant.includes(key) ? (['arp','icmp','tcp','udp'].includes(key) ? protocolEvidence(key) : take(selectors[key])) : '<p class="hint">This category is enabled, but no ' + esc(short[key]) + ' decision occurred in this event.</p>') + '</div>').join('');

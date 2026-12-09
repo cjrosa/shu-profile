@@ -251,3 +251,5 @@ section.physical-evidence { margin:10px 0; padding:0; border:0; border-radius:0;
 #examine-body section.physical-evidence { margin-block:0; }
 #examine-body .physical-evidence .physical-transmission-inline { margin:0; padding:10px 0 0; }
 #examine-body .physical-evidence .physical-playback { margin:0 auto; padding-block:2px; }
+.physical-message-description { display:inline; vertical-align:middle; font-size:11px; }
+.physical-message-details { font-size:10px; color:var(--muted); }
