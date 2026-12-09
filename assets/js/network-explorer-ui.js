@@ -1654,11 +1654,11 @@
       const d = net.device(id), p = d.ports.find(p => p.id === (link.a === id ? link.ap : link.bp));
       const peer = net.device(link.a === id ? link.b : link.a), other = peer?.ports.find(p => p.id === (link.a === id ? link.bp : link.ap));
       const client = [d, peer].find(d => d?.wifi), wifi = link.medium === 'wifi';
-      const active = link.enabled && p.enabled && other?.enabled && (!wifi || net.wifiStatus(client?.id) === 'Associated');
+      const active = net.linkStatus(link).up && p.enabled && other?.enabled && (!wifi || net.wifiStatus(client?.id) === 'Associated');
       const ip = d.type === 'host' ? d.ip : p.ip, prefix = d.type === 'host' ? d.prefix : p.prefix;
       const subinterfaces = d.type === 'router' ? d.ports.filter(port => port.parentPort === p.id) : [];
       const rows = [['Port', p.enabled ? 'Enabled' : 'Disabled'], ['Link', active ? 'Up' : 'Down'],
-        ['Connection', link.enabled ? 'Enabled' : 'Disabled'], ['Medium', wifi ? 'Wi-Fi' : 'Ethernet'],
+        ['Connection', link.enabled ? 'Enabled' : 'Disabled'], ['Medium', wifi ? 'Wi-Fi' : NetworkExplorerPhysical.profiles[NetworkExplorerPhysical.config(link).medium].label], ...(!wifi ? [['Physical link', net.linkStatus(link).reason], ['Link rate', NetworkExplorerPhysical.config(link).rateMbps + ' Mb/s'], ['Length', NetworkExplorerPhysical.config(link).lengthM + ' m']] : []),
         ['IPv4', subinterfaces.length ? 'On VLAN subinterfaces (below)' : ip ? ip + (prefix == null ? '' : '/' + prefix) : d.type === 'switch' || d.firewallMode === 'transparent' ? 'Not applicable (Layer 2)' : 'Not configured'],
         ['MAC', p.mac || 'Not assigned']];
       if (d.type === 'host') rows.push(['Address mode', d.addressMode === 'dhcp' ? 'DHCP' : 'Static']);
@@ -1829,7 +1829,7 @@
         const vlanColor = accessVlans.length && accessVlans.every(v => v.id === accessVlans[0].id)
           ? accessVlans[0].color : null;
         const enabled =
-          l.enabled &&
+          net.linkStatus(l).up &&
           a.ports.find((p) => p.id === l.ap).enabled &&
           b.ports.find((p) => p.id === l.bp).enabled && (l.medium !== 'wifi' || net.wifiStatus(da.wifi ? da.id : db.id) === 'Associated');
         return (
@@ -4259,6 +4259,7 @@
       $("link-enabled").onchange = (e) =>
         mutate(() => (l.enabled = e.target.checked));
       $("delete").onclick = () => deleteTopologyItem(l.id);
+      NetworkExplorerPhysicalUI.mount($("inspector").querySelector(".application-inspector-content"),net,l,{styleSelect:styleInspectorSelect,change:mutate});
     } else
       $("inspector").innerHTML =
         '<div class="inspector-empty"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="27" height="27" rx="5" stroke-dasharray="3 4"/><path class="inspector-empty-pointer" d="m22 20 18 11-9 2-4 9z"/><path d="m31 33 6 8"/></svg><p>Select a device or cable to inspect and configure it.</p></div>';
@@ -4293,6 +4294,10 @@
       location.href,
     ).href;
     doc.head.append(css);
+    const physicalCss = doc.createElement('link'); physicalCss.rel = 'stylesheet';
+    physicalCss.href = new URL('../assets/css/network-explorer-physical.css', location.href).href;
+    doc.head.append(physicalCss);
+    NetworkExplorerPhysicalUI.attach(doc);
     const style = doc.createElement("style");
     style.textContent =
       "body{padding:16px;max-width:none}#external-content section{border:0}button{cursor:pointer}";
@@ -5882,8 +5887,9 @@
     const keys = NetworkExplorerWatch.options(d).filter(key => !Array.isArray(d.watchDecisions) || d.watchDecisions.includes(key));
     const relevant = NetworkExplorerWatch.categories(d, r);
     const first = keys.find(key => relevant.includes(key)) || keys[0];
-    const short = {arp:'ARP',routing:'Routing / OSPF',switching:'Switching',nat:'NAT / PAT',firewall:'Firewall',icmp:'ICMP',tcp:'TCP',udp:'UDP / DNS / DHCP',other:'Other'};
+    const short = {physical:'Physical',arp:'ARP',routing:'Routing / OSPF',switching:'Switching',nat:'NAT / PAT',firewall:'Firewall',icmp:'ICMP',tcp:'TCP',udp:'UDP / DNS / DHCP',other:'Other'};
     const tabPaths = {
+      physical:'M2 12h4V6h4v12h4V6h4v6h4',
       arp:'M10 17a7 7 0 1 1 7-7M15 15l6 6M7 10h6M10 7v6',
       routing:'M4 20V4h7m-3-3 3 3-3 3M4 12h15m-3-3 3 3-3 3',
       switching:'M3 7h18m-4-4 4 4-4 4M21 17H3m4-4-4 4 4 4',
@@ -5895,7 +5901,7 @@
       other:'M4 5h16M4 12h16M4 19h16M8 3v4M16 10v4M10 17v4'
     };
     const tabLabel = key => '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + tabPaths[key] + '"/></svg><span>' + esc(short[key]) + '</span>';
-    const purpose = {arp:'Resolve the next-hop link-layer address and inspect neighbor-table changes.',routing:'Compare routes and the selected next hop, including OSPF state when applicable.',switching:'Inspect MAC learning and the forwarding decision.',nat:'Compare addresses and ports before and after translation.',firewall:'Inspect the matched policy, action, and connection state.',icmp:'Follow the echo request, reply, or delivery failure.',tcp:'Inspect TCP flags, sequence information, and transport behavior.',udp:'Follow UDP delivery, DNS resolution, or DHCP address assignment.',other:'Inspect the device decision and its supporting evidence.'};
+    const purpose = {physical:'Frame serialization on the wire.',arp:'Resolve the next-hop link-layer address and inspect neighbor-table changes.',routing:'Compare routes and the selected next hop, including OSPF state when applicable.',switching:'Inspect MAC learning and the forwarding decision.',nat:'Compare addresses and ports before and after translation.',firewall:'Inspect the matched policy, action, and connection state.',icmp:'Follow the echo request, reply, or delivery failure.',tcp:'Inspect TCP flags, sequence information, and transport behavior.',udp:'Follow UDP delivery, DNS resolution, or DHCP address assignment.',other:'Inspect the device decision and its supporting evidence.'};
     const take = selector => [...evidence.querySelectorAll(selector)].map(el => el.outerHTML).join('');
     const protocolEvidence = key => {
       const scoped = NetworkExplorerWatch.protocolReport(r, key);
@@ -5907,8 +5913,13 @@
         (key === 'arp' ? take('.watch-table-evidence') : '') +
         (mixed ? '' : take('.decision'));
     };
-    const selectors = {arp:'.frame-comparison,.frame-schematic-note,.watch-table-evidence,.decision',routing:'.watch-routing-evidence,.watch-ospf-evidence,.decision',switching:'.frame-comparison,.watch-table-evidence,.decision',nat:'.nat-evidence,.decision',firewall:'.firewall-examine,.decision',icmp:'.frame-comparison,.frame-schematic-note,.decision',tcp:'.frame-comparison,.frame-schematic-note,.decision',udp:'.frame-comparison,.frame-schematic-note,.decision',other:'.frame-comparison,.watch-table-evidence,.decision'};
-    body.innerHTML = '<div class="watch-perspective-tabs" role="tablist" aria-label="Watch perspectives">' + keys.map(key => '<button type="button" role="tab" id="watch-tab-' + key + '" data-watch-perspective="' + key + '" aria-controls="watch-perspective-' + key + '" aria-selected="' + (key === first) + '" tabindex="' + (key === first ? '0' : '-1') + '">' + tabLabel(key) + '</button>').join('') + '</div>' + keys.map(key => '<div role="tabpanel" id="watch-perspective-' + key + '" aria-labelledby="watch-tab-' + key + '" tabindex="0"' + (key === first ? '' : ' hidden') + '><p class="watch-perspective-purpose">' + esc(purpose[key]) + '</p>' + (relevant.includes(key) ? (['arp','icmp','tcp','udp'].includes(key) ? protocolEvidence(key) : take(selectors[key])) : '<p class="hint">This category is enabled, but no ' + esc(short[key]) + ' decision occurred in this event.</p>') + '</div>').join('');
+    const physicalDescriptions = [...(r.physical ? [r.physical] : []), ...(r.physicalSent || [])];
+    const physicalPurpose = [...new Set(physicalDescriptions.map(t => {
+      const endpoint = id => net.device(id) ? watchDevicePill(net.device(id)) : esc(id);
+      return endpoint(t.from) + ' &rarr; ' + endpoint(t.to) + ' &middot; ' + esc(t.frameLabel || 'Ethernet frame');
+    }))].join('<br>') || esc(purpose.physical);
+    const selectors = {physical:'.physical-evidence',arp:'.frame-comparison,.frame-schematic-note,.watch-table-evidence,.decision',routing:'.watch-routing-evidence,.watch-ospf-evidence,.decision',switching:'.frame-comparison,.watch-table-evidence,.decision',nat:'.nat-evidence,.decision',firewall:'.firewall-examine,.decision',icmp:'.frame-comparison,.frame-schematic-note,.decision',tcp:'.frame-comparison,.frame-schematic-note,.decision',udp:'.frame-comparison,.frame-schematic-note,.decision',other:'.frame-comparison,.watch-table-evidence,.decision'};
+    body.innerHTML = '<div class="watch-perspective-tabs" role="tablist" aria-label="Watch perspectives">' + keys.map(key => '<button type="button" role="tab" id="watch-tab-' + key + '" data-watch-perspective="' + key + '" aria-controls="watch-perspective-' + key + '" aria-selected="' + (key === first) + '" tabindex="' + (key === first ? '0' : '-1') + '">' + tabLabel(key) + '</button>').join('') + '</div>' + keys.map(key => '<div role="tabpanel" id="watch-perspective-' + key + '" aria-labelledby="watch-tab-' + key + '" tabindex="0"' + (key === first ? '' : ' hidden') + '><p class="watch-perspective-purpose">' + (key === 'physical' ? physicalPurpose : esc(purpose[key])) + '</p>' + (relevant.includes(key) ? (['arp','icmp','tcp','udp'].includes(key) ? protocolEvidence(key) : take(selectors[key])) : '<p class="hint">This category is enabled, but no ' + esc(short[key]) + ' decision occurred in this event.</p>') + '</div>').join('');
     body.querySelectorAll('[data-watch-perspective]').forEach(button => {
       button.disabled = !relevant.includes(button.dataset.watchPerspective);
       button.setAttribute('aria-disabled', String(button.disabled));
@@ -5934,7 +5945,7 @@
       pointsKey = mail ? scope + 'WatchPoints' : 'watchDecisions',
       labels = mail ? {smtp:'SMTP decisions',mx:'MX selection / routing',imap:'IMAP mailbox access'} : NetworkExplorerWatch.labels,
       keys = mail ? Object.keys(labels) : NetworkExplorerWatch.options(d),
-      short = mail ? labels : {arp:'ARP',routing:'Routing / OSPF',switching:'Switching',nat:'NAT / PAT',firewall:'Firewall',icmp:'ICMP',tcp:'TCP',udp:'UDP / DNS / DHCP',other:'Other'};
+      short = mail ? labels : {physical:'Physical',arp:'ARP',routing:'Routing / OSPF',switching:'Switching',nat:'NAT / PAT',firewall:'Firewall',icmp:'ICMP',tcp:'TCP',udp:'UDP / DNS / DHCP',other:'Other'};
     const controls = document.createElement('div');
     controls.id = 'examine-category-watches';
     controls.dataset.scope = scope;
@@ -6035,7 +6046,7 @@
           : "Originating event");
     $("examine-body").innerHTML = appWatch
       ? applicationEvidence(r)
-      : frameComparison(r, d) +
+      : NetworkExplorerPhysicalUI.watch(net,r) + frameComparison(r, d) +
         (r.nat
           ? '<section class="nat-evidence"><h3>' +
             esc(r.nat.direction) +
@@ -6159,7 +6170,7 @@
             : net.device(r.device).name +
               ": " +
               (r.ok
-                ? "Reply from " + r.target
+                ? "Reply from " + r.target + (Number.isFinite(r.exchangeTicks) ? " (exchange: " + r.exchangeTicks.toFixed(4) + " simulation ticks; includes ARP if needed)" : "")
                 : r.error
                   ? "From " +
                     (r.responder || net.device(r.device).ip) +
@@ -7746,6 +7757,14 @@
     net = example.network; selected = example.clientId; examined = false;
     cancelConnect(); openInspector(); render();
     say("From A, ping 192.168.1.9 to reach I through S1, S4, and S3. Inspect ARP and switch MAC tables.");
+  }, true);
+  registerExample("example-physical", () => {
+    if ((net.devices.length || net.applicationDrafts.length) && !confirm("Replace this network with Inside the Link?")) return;
+    discard(); candidateBase = null;
+    const example = NetworkExplorerExamples.physical(NetworkExplorer.Network);
+    net = example.network; selected = net.links[0].id; examined = false;
+    cancelConnect(); openInspector(); render();
+    say("From Host 1, ping 192.168.1.2. Physical Watch is enabled on both hosts. Select the cable to compare media, rate and length.");
   }, true);
   registerExample("example-direct", () => {
     if ((net.devices.length || net.applicationDrafts.length) && !confirm("Replace this network with the direct connection example?")) return;

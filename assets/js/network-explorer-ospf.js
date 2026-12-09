@@ -19,7 +19,7 @@
   }
   function state(n,d){n.ospfState??={};return n.ospfState[d.id]??=( {routerId:d.ospf.routerId,neighbors:{},database:{},routes:[],serial:0,nextHello:n.clock,nextRefresh:n.clock+1800,signature:'',warnings:[]} );}
   function active(d,p){return d.ospf?.enabled&&p.enabled&&p.ip&&d.ospf.interfaces[p.id]?.mode==='active';}
-  function peer(n,d,p){const l=n.links.find(l=>l.enabled&&((l.a===d.id&&l.ap===p.id)||(l.b===d.id&&l.bp===p.id)));if(!l)return null;const other=n.device(l.a===d.id?l.b:l.a),port=other?.ports.find(q=>q.id===(l.a===d.id?l.bp:l.ap));return other?.type==='router'&&other.firewallMode!=='transparent'&&port?.enabled?{device:other,port,link:l}:null;}
+  function peer(n,d,p){const l=n.links.find(l=>(n.linkStatus?n.linkStatus(l).up:l.enabled)&&((l.a===d.id&&l.ap===p.id)||(l.b===d.id&&l.bp===p.id)));if(!l)return null;const other=n.device(l.a===d.id?l.b:l.a),port=other?.ports.find(q=>q.id===(l.a===d.id?l.bp:l.ap));return other?.type==='router'&&other.firewallMode!=='transparent'&&port?.enabled?{device:other,port,link:l}:null;}
   function send(n,d,p,message,outputs,frames){if(!active(d,p))return;const f={type:'IPv4',protocol:'OSPF',sip:p.ip,dip:'224.0.0.5',ttl:1,src:p.mac,dst:multicast,ospf:{...clone(message),routerId:d.ospf.routerId,area:0}};outputs.push(p.id);frames.push({port:p.id,frame:f});n.transmit(d,p.id,f);}
   function schedule(n,id,action,extra={}){
     if(action==='flood'){

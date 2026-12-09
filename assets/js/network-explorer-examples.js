@@ -13,6 +13,13 @@
   n.notes=[{id:'note1',title:'Four switches, one LAN',text:'A-C connect to S1, D-F to S2, and G-I to S3. S4 joins the three switches. All hosts use 192.168.1.0/24 (A=.1 through I=.9) and VLAN 1. No gateway is needed for communication within this subnet.\nFrom A, ping 192.168.1.9. Follow the ARP broadcast across all four switches, then the unicast reply and ping along A → S1 → S4 → S3 → I. Inspect each switch MAC table: switches learn from source MAC addresses. Repeat the ping and compare the traffic.\nCompare with a ping from A to B (192.168.1.2). After learning, their unicast traffic stays on S1. Reload this example to start with empty learned tables.',target:core.id,x:785,y:45,width:340,height:240,color:'blue',tags:['Ethernet','ARP','MAC','switching']}];
   return {network:n,clientId:hosts[0].id};
  }
+ function physical(Network){
+  const example=direct(Network),n=example.network;
+  n.title='Inside the Link';
+  for(const d of n.devices){d.watch=true;d.watchDecisions=['physical'];}
+  n.notes=[{id:'note1',title:'Inside the Link',text:'1. From @Host 1, ping 192.168.1.2. Watch the physical transmission and reception.\n2. Select the cable. Compare 10, 100 and 1,000 Mb/s, then change its length. Serialization and propagation are different.\n3. Turn off Cable enabled and retry: IP settings alone cannot restore connectivity. Reconnect and retry.\n4. Copper beyond 100 m is down in this profile. Try fiber for a longer connection. Watch controls and animation speed do not change wire timing.',target:example.clientId,x:320,y:330,width:360,height:240,color:'blue',tags:['Layer 1','signals','latency']}];
+  return example;
+ }
  function direct(Network){
   const n=new Network(),a=n.add('host',240,220),b=n.add('host',660,220);
   a.name='Host 1';b.name='Host 2';a.os=b.os='windows';a.watch=b.watch=false;
@@ -303,5 +310,5 @@
   n.notes=[{id:'note1',title:'Email: SMTP, MX and IMAP',text:'1. Select Alice Email Client. Send to bob@beta.test (demo credentials are preconfigured).\n2. Alpha accepts submission on TCP 587, queries beta.test MX and resolves mail.beta.test, then relays over TCP 25.\n3. Select Bob Email Client and Refresh Inbox. Open a message to fetch it with IMAP on TCP 143.\nWatch the mail applications for SMTP, MX selection and IMAP decisions; Watch the router for forwarding. Watch starts off.\nTry breaking the beta.test MX target, disabling a mail service, using a wrong password, or sending to an unknown recipient. Submission acceptance is not proof of delivery: inspect the Alpha Mail delivery queue.',x:540,y:490,width:380,height:280,color:'blue',tags:['email','SMTP','IMAP','MX'],target:router.id}];
   return {network:n,clientId:alice.id,recipientId:bob.id,serverId:alpha.id,recipientServerId:beta.id,dnsId:dns.id};
  }
- const api={email,switchedTree,arpSecurity,dos,direct,complex,arrange,internet,firewall,https,securityLab};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.NetworkExplorerExamples=api;
+ const api={physical,email,switchedTree,arpSecurity,dos,direct,complex,arrange,internet,firewall,https,securityLab};if(typeof module!=='undefined'&&module.exports)module.exports=api;else root.NetworkExplorerExamples=api;
 })(typeof globalThis!=='undefined'?globalThis:this);

@@ -18,6 +18,7 @@
     "example-https": {title: "HTTPS and certificates", description: "Verify a server certificate, load an encrypted page, and inspect TLS traffic."},
     "example-echo-tcp": {title: "TCP Echo - Python debugger", description: "Step through a threaded Echo server and two clients, from DNS to TCP close."},
     "example-echo-udp": {title: "UDP Echo - Python debugger", description: "Follow recvfrom() and sendto() through the network, one datagram at a time."},
+    "example-physical": {title:"Inside the Link",description:"Explore copper and fiber signals, link rate, distance and physical faults."},
     "example-direct": {title: "Direct connection", description: "Explore ARP and ping between two hosts."},
     "example-firewall": {title: "Firewall", description: "Allow DNS and web browsing, block ping, and inspect stateful replies."},
     "example-internet": {

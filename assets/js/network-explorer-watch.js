@@ -2,11 +2,13 @@
 (function (root) {
   "use strict";
   const labels = {
+    physical: "Physical / signals and link timing",
     arp: "ARP / neighbor resolution", routing: "Routing / OSPF / longest-prefix match",
     switching: "MAC learning / switching", nat: "NAT / PAT", firewall: "Firewall policy",
     icmp: "ICMP / ping", tcp: "TCP", udp: "UDP / DNS / DHCP", other: "Other decisions"
   };
-  function options(d) {
+  function options(d) { return [...deviceOptions(d), "physical"]; }
+  function deviceOptions(d) {
     if (d.firewallMode === "transparent") return ["firewall", "other"];
     if (d.type === "switch") return ["arp", "switching", "other"];
     if (d.type === "router") return ["arp", "routing", "nat", "firewall", "icmp", "tcp", "udp", "other"];
@@ -36,7 +38,9 @@
         if (key && !result.includes(key)) result.push(key);
       }
     }
-    return result.length ? result : ["other"];
+    if (!result.length) result.push("other");
+    if (r.physical || r.physicalSent?.length) result.push("physical");
+    return result;
   }
   function protocolCategory(frame) {
     if (!frame) return null;

@@ -83,6 +83,7 @@
     'example-email': '<rect x="12" y="17" width="72" height="40" rx="5" fill="#e3edf5" stroke="#52718b" stroke-width="2"/><path d="m12 17 36 25 36-25M12 57l24-20m48 20L60 37" fill="none" stroke="#52718b" stroke-width="2"/>',
     'example-wireless': '<g transform="translate(23 32) scale(.55)">'+NetworkExplorerWirelessUI.glyph(true)+'</g><path d="M42 32h20" stroke="#709bbd" stroke-dasharray="3 4"/><g transform="translate(77 32) scale(.55)">'+NetworkExplorerWirelessUI.glyph()+'</g>',
     'example-switched-tree': wire('M16 34 48 12 80 34M48 12V34M16 34 6 56M16 34V56M16 34 26 56M48 34 38 56M48 34V56M48 34 58 56M80 34 70 56M80 34V56M80 34 90 56') + [[48,12],[16,34],[48,34],[80,34]].map(([x,y])=>miniDevice('switch',x,y,.25)).join('') + [6,16,26,38,48,58,70,80,90].map(x=>miniDevice('host',x,56,.15)).join(''),
+    'example-physical': wire('M24 32H73') + miniDevice('host',22,32,.47) + miniDevice('host',74,32,.47) + '<path d="M36 32v-8h8v16h8V24h8v8" fill="none" stroke="currentColor" stroke-width="2"/>',
     'example-direct': wire('M24 32H73') + miniDevice('host',22,32,.47) + miniDevice('host',74,32,.47) + packet(46,29),
     'example': lanArt + packet(33,26),
     'example-dhcp': wire('M20 38H75') + miniDevice('host',20,38,.42) + server(64,15) + '<path d="M32 24h23m-5-4 5 4-5 4M55 49H32m5-4-5 4 5 4" fill="none" stroke="#4c8986" stroke-width="2"/>' + packet(42,35),
@@ -109,7 +110,7 @@
     'example-complex': wire('M23 20H73L48 49ZM23 20 8 44M73 20 88 44') + miniDevice('router',23,20,.36) + miniDevice('router',73,20,.36) + miniDevice('router',48,49,.36) + miniDevice('switch',9,45,.25) + miniDevice('switch',87,45,.25) + packet(44,17)
   };
   const exampleGroups = [
-    ["Basic", ["example-direct", "example", "example-dhcp", "example-dns"]],
+    ["Basic", ["example-physical", "example-direct", "example", "example-dhcp", "example-dns"]],
     ["Intermediate", ["example-switched-tree", "example-wireless", "example-vlans", "example-routed", "example-http"]],
     [
       "Advanced",

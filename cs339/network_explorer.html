@@ -15,7 +15,8 @@
     </script>
     <link rel="stylesheet" href="../assets/css/pages/network-explorer.css" />
     <link rel="stylesheet" href="../assets/css/pages/network-explorer-echo.css" />
-  </head>
+      <link rel="stylesheet" href="../assets/css/network-explorer-physical.css">
+</head>
   <body>
     <header>
       <div class="heading">
@@ -479,7 +480,7 @@ Welcome. Select a device and type help.</pre
           interface to assign its VLAN or enable/disable it. VLAN 1 is the
           default; access frames are untagged. Routers connect subnets using
           connected routes and host default gateways. DHCP, DNS, HTTP, NAT/PAT, and stateful IPv4 transit firewalls are supported. Trunks are not modeled. Layer 2 loops are blocked until loop handling is
-          introduced. Timings are illustrative simulation ticks, not measured
+          introduced. Wired links add calculated serialization, propagation and queuing delays (1 ms per tick). Device processing and protocol timers remain illustrative, not measured
           latency.
         </p>
       </div>
@@ -504,6 +505,8 @@ Welcome. Select a device and type help.</pre
     <script src="../assets/js/network-explorer-vlan.js"></script>
     <script src="../assets/js/network-explorer-mail.js"></script>
     <script src="../assets/js/network-explorer-mail-ui.js"></script>
+    <script src="../assets/js/network-explorer-physical.js"></script>
+    <script src="../assets/js/network-explorer-physical-ui.js"></script>
     <script src="../assets/js/network-explorer-engine.js"></script>
     <script src="../assets/js/network-explorer-filter.js"></script>
     <script src="../assets/js/network-explorer-capture.js"></script>

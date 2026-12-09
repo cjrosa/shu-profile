@@ -1,0 +1,231 @@
+#inspector .physical-inspector { margin:12px 0 0; border:0; border-radius:0; padding:0; background:transparent; box-shadow:none; overflow:visible; }
+.physical-inspector h3,.physical-evidence h3 { display:flex; align-items:center; justify-content:flex-start; gap:7px; }
+.physical-inspector h3 svg,.physical-evidence h3 svg,.physical-transmission summary svg { width:19px; height:19px; flex-shrink:0; fill:none; stroke:currentColor; stroke-width:1.6; }
+.physical-inspector>label { display:block; margin-top:9px; font-size:12px; }
+.physical-inspector>input { box-sizing:border-box; width:100%; }
+.physical-link-status { display:flex; align-items:center; gap:7px; font-size:12px; font-weight:600; }
+.physical-link-status>span { width:8px; height:8px; border-radius:50%; background:#b64c4c; }
+.physical-link-status.is-up>span { background:#268461; }
+.physical-metrics { display:grid; grid-template-columns:repeat(auto-fit,minmax(100px,1fr)); gap:6px; margin:10px 0; }
+.physical-metrics>div { padding:8px; border:1px solid var(--line,#d6dfe8); border-radius:7px; background:var(--panel,#fff); }
+.physical-metrics dt { font-size:11px; color:var(--muted,#61758a); }
+.physical-metrics dd { margin:3px 0 0; font-size:13px; font-variant-numeric:tabular-nums; }
+.physical-transmission { border:0; border-radius:0; padding:0; margin:10px 0; box-shadow:none; }
+.physical-transmission summary { cursor:pointer; font-size:12px; font-weight:600; }
+.physical-transmission summary svg { vertical-align:middle; margin-right:5px; }
+.physical-signal svg { width:100%; max-width:360px; height:auto; display:block; color:var(--ink,#23384e); }
+.physical-signal rect { fill:var(--panel,#fff); stroke:currentColor; }
+.physical-signal text { fill:currentColor; text-anchor:middle; font-size:11px; }
+.physical-signal .physical-endpoint-name { text-anchor:start; font-weight:600; font-size:12px; }
+.physical-signal .physical-endpoint-name.receiver { text-anchor:end; }
+.physical-signal .physical-stage-label { fill:var(--muted,#61758a); font-size:9px; }
+.physical-endpoint path { fill:none; stroke:currentColor; stroke-width:1.5; }
+.physical-signal { --signal-color:#ac752d; }
+.physical-signal.fiber { --signal-color:#327fa7; }
+.physical-direction { fill:none; stroke:var(--signal-color); stroke-width:2; }
+.physical-bit-flight { opacity:0; }
+.physical-bit-flight rect { fill:var(--signal-color); stroke:none; }
+.physical-bit-flight text { fill:white; font-weight:700; font-family:monospace; }
+.physical-recovered-bit { opacity:.2; }
+.physical-recovered-bit rect { stroke:var(--signal-color); fill:var(--pale,#f4f8fb); }
+.physical-recovered-bit text { font-family:monospace; font-weight:700; }
+.physical-transmission-inline .physical-bit-flight,.physical-transmission[open] .physical-bit-flight { animation:physical-bit-flight 6s linear infinite; animation-delay:var(--bit-delay); }
+.physical-transmission-inline .physical-recovered-bit,.physical-transmission[open] .physical-recovered-bit { animation:physical-bit-recover 6s linear infinite; animation-delay:var(--bit-delay); }
+.physical-sample-label { margin:3px 0 9px; color:var(--muted,#61758a); font-size:11px; }
+.physical-stage-explanation { display:flex; flex-wrap:wrap; gap:8px 16px; max-width:650px; }
+.physical-stage-explanation p { flex:1 1 150px; margin:4px 0; font-size:11px; }
+.physical-stage-explanation strong,.physical-stage-explanation span { display:block; }
+.physical-stage-explanation span { color:var(--muted,#61758a); margin-top:3px; }
+@keyframes physical-bit-flight { 0% { opacity:0; transform:translateX(0); } 5% { opacity:1; } 60% { opacity:1; transform:translateX(236px); } 61%,100% { opacity:0; transform:translateX(236px); } }
+@keyframes physical-bit-recover { 0%,59% { opacity:.2; } 60%,95% { opacity:1; } 100% { opacity:.2; } }
+.physical-medium { stroke:#99aabc; stroke-width:2; fill:none; }
+.physical-wave { stroke:#ac752d; stroke-width:2; fill:none; }
+.fiber .physical-wave { stroke:#327fa7; }
+.physical-pulse { fill:#ac752d; }
+.fiber .physical-pulse { fill:#327fa7; }
+.physical-transmission[open] .physical-pulse,.physical-transmission-inline .physical-pulse { animation:physical-travel 3s linear infinite; }
+section.physical-evidence { margin:10px 0; padding:0; border:0; border-radius:0; box-shadow:none; background:transparent; }
+.physical-evidence .physical-metrics { grid-template-columns:repeat(3,minmax(0,1fr)); max-width:480px; }
+.physical-evidence .physical-metrics>div { padding:0; border:0; border-radius:0; background:transparent; }
+@keyframes physical-travel { from { transform:translateX(0); } to { transform:translateX(168px); } }
+@media (prefers-reduced-motion:reduce) { .physical-transmission[open] .physical-pulse,.physical-transmission-inline .physical-pulse { animation:none; } }
+@media (prefers-reduced-motion:reduce) {
+  .physical-transmission .physical-bit-flight { animation:none; opacity:0; }
+  .physical-transmission .physical-recovered-bit { animation:none; opacity:1; }
+}
+
+.physical-serializer { max-width:760px; }
+.physical-frame-strip { display:flex; flex-wrap:wrap; gap:0; margin:8px 0; border-top:1px solid #b8ccdf; border-left:1px solid #b8ccdf; }
+.physical-frame-field { position:relative; overflow:hidden; padding:5px 8px; border-right:1px solid #b8ccdf; border-bottom:1px solid #b8ccdf; flex:1 1 auto; min-width:65px; background:linear-gradient(to right,var(--pale,#f4f8fb) var(--sent,0%),transparent var(--sent,0%)); }
+.physical-frame-field b,.physical-frame-field code,.physical-frame-field small { display:block; font-size:10px; line-height:1.5; white-space:nowrap; }
+.physical-frame-field b { font-size:11px; }
+.physical-frame-field small { color:var(--muted,#61758a); }
+.physical-frame-field.is-sent { opacity:.35; }
+.physical-frame-field.is-scanning { border-bottom-color:var(--accent,#4d8080); }
+.physical-scan-window { display:none; position:absolute; top:0; bottom:0; width:4%; min-width:3px; background:#4d808033; border-left:2px solid var(--accent,#4d8080); pointer-events:none; }
+.is-scanning .physical-scan-window { display:block; }
+.physical-wire-view { display:block; width:100%; max-width:600px; color:var(--ink,#23384e); }
+.physical-wire-view text { fill:currentColor; font-size:12px; }
+.physical-wire-view .physical-wire-bits { font:16px monospace; }
+.physical-wire-view .physical-byte-caption { font-size:10px; }
+.physical-bit-background { fill:var(--panel,#fff); stroke:none; }
+.physical-playback { display:flex; gap:10px; align-items:center; max-width:600px; font-size:11px; }
+.physical-playback input { min-width:60px; flex:1; accent-color:var(--accent,#4d8080); }
+.physical-playback button { background:transparent; border:0; color:var(--accent,#4d8080); cursor:pointer; padding:4px; font:inherit; min-width:42px; }
+.physical-playback output { min-width:80px; text-align:right; font-variant-numeric:tabular-nums; }
+.physical-receive-track { height:3px; max-width:600px; background:var(--line,#d6dfe8); margin-top:5px; }
+.physical-receive-track span { display:block; height:100%; background:var(--accent,#4d8080); }
+.physical-wire-note { font-size:10px!important; margin:5px 0!important; }
+.physical-timing-line { display:flex; flex-wrap:wrap; gap:4px 16px; font-size:11px; color:var(--muted,#61758a); }
+.physical-timing-line b { font-weight:500; color:var(--ink,#23384e); }
+.physical-summary { font-size:12px; margin:6px 0!important; }
+
+.physical-frame-field:not(.is-sent)::after { content:""; position:absolute; left:0; top:0; bottom:0; width:var(--sent,0%); background:var(--panel,#fff); opacity:.6; pointer-events:none; }
+.physical-scan-window { z-index:1; }
+
+/* Keep the frame, link and transport controls on one centered axis. */
+.physical-serializer { width:100%; margin-inline:auto; }
+.physical-serializer .physical-frame-strip { justify-content:center; }
+.physical-serializer .physical-wire-view { margin:12px auto 2px; overflow:visible; }
+.physical-host rect { fill:var(--panel,#fff); stroke:currentColor; stroke-width:1.5; }
+.physical-host path { fill:none; stroke:currentColor; stroke-width:1.5; }
+.physical-serializer .physical-wire-bits { fill:var(--accent,#4d8080); font-size:18px; font-weight:600; }
+.physical-serializer .physical-playback { display:flex; width:100%; max-width:480px; margin:4px auto; gap:10px; min-height:30px; }
+.physical-serializer .physical-playback button { display:inline-flex; align-items:center; justify-content:center; gap:5px; flex:0 0 72px; width:72px; min-width:0; height:28px; min-height:0; padding:3px 5px; margin:0; border:0; border-radius:4px; box-shadow:none; background:transparent; font-size:11px; line-height:1; }
+.physical-serializer .physical-playback button:hover { background:var(--pale,#f4f8fb); }
+.physical-serializer .physical-playback button:focus-visible { outline:2px solid var(--accent,#4d8080); outline-offset:2px; }
+.physical-serializer .physical-playback button svg { width:15px; height:15px; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.physical-serializer .physical-playback input[type=range] { appearance:none; -webkit-appearance:none; flex:1 1 0; width:0; min-width:40px; height:4px; min-height:0; margin:0; padding:0; border:0; border-radius:2px; box-shadow:none; background:var(--line,#d6dfe8); cursor:pointer; }
+.physical-serializer .physical-playback input[type=range]::-webkit-slider-thumb { appearance:none; -webkit-appearance:none; width:12px; height:12px; border:0; border-radius:50%; background:var(--accent,#4d8080); }
+.physical-serializer .physical-playback input[type=range]::-moz-range-thumb { width:12px; height:12px; border:0; border-radius:50%; background:var(--accent,#4d8080); }
+.physical-serializer .physical-playback input:focus-visible { outline:2px solid var(--accent,#4d8080); outline-offset:5px; }
+.physical-serializer .physical-playback output { flex:0 0 auto; min-width:68px; font-size:10px; white-space:nowrap; }
+.physical-serializer .physical-receive-track { max-width:480px; margin:8px auto 0; height:2px; }
+.physical-serializer .physical-wire-note { text-align:center; }
+.physical-serializer.is-playing .physical-wire-stream { animation:physical-stream-flow .8s linear infinite; }
+@keyframes physical-stream-flow { from { transform:translateX(-8px); } to { transform:translateX(8px); } }
+@media(prefers-reduced-motion:reduce) { .physical-serializer.is-playing .physical-wire-stream { animation:none; } }
+
+.physical-frame-label { text-align:center; font-size:10px; color:var(--muted,#61758a); margin:6px 0 0; }
+.physical-serializer .physical-receiving-frame .physical-frame-field { opacity:1; background:transparent; }
+.physical-serializer .physical-receiving-frame .physical-frame-field::after { content:""; position:absolute; top:0; bottom:0; left:auto; right:0; width:calc(100% - var(--sent,0%)); background:var(--panel,#fff); opacity:.85; pointer-events:none; }
+.physical-serializer .physical-receiving-frame .physical-frame-field.is-sent { border-bottom-color:var(--accent,#4d8080); }
+.physical-serializer { --signal-color:#ac752d; }
+.physical-serializer.fiber { --signal-color:#327fa7; }
+.physical-serializer .physical-wire-view .physical-medium-caption { font-size:9px; fill:var(--muted,#61758a); }
+.physical-voltage-bit { fill:none; stroke:var(--signal-color); stroke-width:2.5; stroke-linejoin:round; }
+.physical-voltage-bit.is-unknown { stroke-dasharray:3 3; opacity:.5; }
+.physical-light-bit { fill:var(--signal-color); stroke:var(--signal-color); stroke-width:1.5; }
+.physical-light-bit.is-one { filter:drop-shadow(0 0 4px #327fa7); }
+.physical-light-bit.is-zero { fill:var(--panel,#fff); opacity:.25; }
+.physical-light-bit.is-unknown { fill:var(--panel,#fff); stroke-dasharray:2 2; opacity:.5; }
+.physical-serializer.is-playing .physical-wire-stream { animation:none; }
+.physical-serializer.is-playing .physical-medium-signal { animation:physical-stream-flow .8s linear infinite; }
+@media(prefers-reduced-motion:reduce) { .physical-serializer.is-playing .physical-medium-signal { animation:none; } }
+
+.physical-serializer.is-reverse.is-playing .physical-medium-signal { animation-direction:reverse; }
+
+/* Compact link illustration between the two frame strips. */
+.physical-serializer .physical-wire-view { max-width:480px; margin:3px auto 0; }
+.physical-serializer .physical-frame-strip { margin:3px 0; }
+.physical-serializer .physical-frame-label { margin:2px 0 0; line-height:1.2; }
+.physical-serializer .physical-frame-field { padding:3px 6px; }
+.physical-serializer .physical-playback { margin:2px auto; }
+.physical-serializer .physical-wire-note { margin:2px 0!important; }
+
+/* Reuse the layered frame grammar of the other Watch perspectives. */
+.physical-serializer .physical-frame-strip { display:block; border:1px solid #b8ccdf; border-radius:5px; overflow:hidden; }
+.physical-serializer .physical-frame-strip h4 { padding:4px 8px; font-size:11px; margin:0; }
+.physical-frame-strip h4 span { color:var(--muted,#61758a); font-weight:400; }
+.physical-serializer .frame-layer-label { padding:3px 6px; font-size:9px; }
+.physical-serializer .ethernet-fields,.physical-serializer .packet-fields,.physical-wire-framing { display:flex; flex-wrap:wrap; }
+.physical-serializer .frame-payload { margin:5px; }
+.physical-serializer .physical-frame-field { display:flex; flex-direction:column; gap:1px; min-width:60px; flex:1 1 auto; padding:3px 6px; }
+.physical-serializer .physical-frame-field>span { color:var(--muted,#61758a); font-size:10px; }
+.physical-serializer .physical-frame-field code { font:11px/1.35 Consolas,monospace; }
+.physical-serializer .physical-frame-field small { font-size:9px; }
+.physical-wire-framing { background:var(--pale,#f4f8fb); }
+.physical-frame-leader { stroke:var(--accent,#4d8080); stroke-width:1.5; fill:none; }
+.physical-serializer .physical-wire-view { margin:0 auto; }
+.physical-serializer .physical-sending-frame h4 { text-align:left; }
+.physical-serializer .physical-receiving-frame h4 { text-align:right; }
+.physical-serializer.is-reverse .physical-sending-frame h4 { text-align:right; }
+.physical-serializer.is-reverse .physical-receiving-frame h4 { text-align:left; }
+
+/* Compact, single-line label/value fields; byte counts remain in timing only. */
+.physical-serializer .physical-frame-field { flex-direction:row; align-items:baseline; gap:6px; padding:2px 5px; }
+.physical-serializer .physical-frame-field>span { flex:none; line-height:1.35; }
+.physical-serializer .physical-frame-field code { min-width:0; white-space:normal; overflow-wrap:anywhere; }
+.physical-serializer .frame-layer-label { padding:2px 5px; }
+.physical-serializer .frame-payload { margin:3px; }
+.physical-serializer .physical-frame-strip h4 { padding:3px 6px; }
+
+
+
+/* Uniform hairline borders, independent of transmission progress. */
+.physical-serializer .physical-frame-strip,
+.physical-serializer .frame-payload { border:1px solid #b8ccdf; }
+.physical-serializer .physical-frame-strip h4 { border-bottom:1px solid #b8ccdf; }
+.physical-serializer .ethernet-fields { border-top:1px solid #b8ccdf; border-bottom:0; }
+.physical-serializer .physical-frame-field,
+.physical-serializer .physical-frame-field.is-scanning,
+.physical-serializer .physical-receiving-frame .physical-frame-field.is-sent { border-right:1px solid #b8ccdf; border-bottom:1px solid #b8ccdf; }
+.physical-serializer .physical-frame-field:last-child { border-right:0; }
+.physical-serializer .frame-payload .physical-frame-field,
+.physical-serializer .physical-wire-framing:last-child .physical-frame-field { border-bottom:0; }
+.physical-serializer .frame-payload>.frame-layer-label { border-bottom:1px solid #b8ccdf; }
+
+/* Transmission state affects contents only, never frame boundaries. */
+.physical-serializer .physical-frame-field.is-sent { opacity:1; }
+.physical-serializer .physical-sending-frame .physical-frame-field.is-sent>span,
+.physical-serializer .physical-sending-frame .physical-frame-field.is-sent>code { opacity:.15; }
+.physical-serializer .physical-frame-field::after { top:0; bottom:1px; }
+.physical-serializer .physical-receiving-frame .physical-frame-field::after { bottom:1px; }
+.physical-serializer .physical-frame-strip .physical-frame-field:last-child { border-right:0; }
+.physical-serializer .physical-frame-strip .frame-payload .physical-frame-field,
+.physical-serializer .physical-frame-strip .physical-wire-framing:last-child .physical-frame-field { border-bottom:0; }
+.physical-serializer .physical-frame-strip .ethernet-fields { border-top:1px solid #b8ccdf; border-bottom:0; }
+
+.physical-frame-leader { stroke-dasharray:4 3; stroke-width:1.25; stroke-linejoin:round; }
+
+/* A wider cable cutaway keeps the signaling legible without oversized plugs. */
+.physical-serializer .physical-wire-view { width:calc(100% - 28px); max-width:600px; }
+.physical-serializer .physical-voltage-bit { stroke:#956220; stroke-width:2.5; }
+.physical-serializer .physical-light-bit.is-one { fill:#68d5ff; stroke:#2383b8; filter:drop-shadow(0 0 3px #40bfff); }
+.physical-serializer .physical-light-bit.is-zero { fill:#dcecf5; stroke:#7aa8bf; opacity:.65; }
+
+.physical-header-device { width:22px; height:20px; vertical-align:middle; margin-right:5px; }
+.physical-serializer .physical-wire-view>text:not(.physical-byte-caption) { font-weight:700; }
+.physical-serializer.is-playing .physical-medium-signal { animation:none; }
+.physical-bit-guide { fill:none; stroke:var(--muted,#61758a); stroke-width:.5; opacity:.2; stroke-dasharray:2 3; }
+.physical-bit-focus { fill:var(--accent,#4d8080); opacity:.1; }
+.physical-bit-cursor { fill:none; stroke:var(--accent,#4d8080); stroke-width:1.2; }
+.physical-wire-bits .is-past { opacity:.3; }
+.physical-wire-bits .is-current { fill:var(--ink,#23384e); font-weight:800; }
+
+.physical-serializer .physical-frame-strip { margin-block:0; }
+.physical-serializer .physical-wire-view { margin-block:0; }
+
+/* Match the shared Watch layer fills; only sent contents fade. */
+.physical-serializer .physical-frame-field { background:transparent; }
+.physical-serializer .ethernet-fields { background:#f7fafd; }
+.physical-serializer .frame-payload { background:#f8fbfa; }
+.physical-serializer .physical-sending-frame .physical-frame-field::after { display:none; }
+.physical-serializer .physical-receiving-frame .physical-frame-field::after { background:#f8fbfa; }
+.physical-serializer .physical-receiving-frame .ethernet-fields .physical-frame-field::after { background:#f7fafd; }
+.physical-evidence-heading { display:flex; align-items:center; flex-wrap:wrap; gap:5px 18px; padding:6px 8px; background:var(--pale,#f4f8fb); border-block:1px solid var(--line,#d6dfe8); }
+.physical-evidence .physical-evidence-heading h3 { margin:0; padding:0; border:0; background:transparent; flex:none; }
+.physical-evidence-heading .physical-timing-line { flex:1; align-items:center; gap:3px 12px; font-size:10px; }
+
+.physical-evidence .physical-evidence-heading { margin:0; padding:3px 6px; gap:3px 12px; min-height:0; }
+#examine-body .physical-evidence-heading h3,
+.physical-evidence .physical-evidence-heading h3 { margin:0; padding:0; border:0; background:transparent; font-size:12px; line-height:1.3; }
+.physical-evidence-heading .physical-timing-line { margin:0; padding:0; line-height:1.3; gap:2px 10px; }
+.physical-evidence-heading h3 svg { width:16px; height:16px; }
+
+/* Emphasize the field currently being serialized/reconstructed. */
+.physical-serializer .physical-frame-strip .physical-frame-field.is-scanning { background:#d8eee8; }
+.physical-serializer .physical-frame-strip .physical-frame-field.is-scanning>span { color:#245f58; font-weight:600; }
+.physical-serializer .physical-frame-strip .physical-frame-field.is-scanning>code { color:var(--ink,#23384e); }
+.physical-serializer .physical-receiving-frame .physical-frame-field.is-scanning::after { background:#d8eee8; opacity:.45; }
+.physical-serializer .physical-frame-field.is-scanning .physical-scan-window { background:#3c968c33; }
