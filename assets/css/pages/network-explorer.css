@@ -6904,8 +6904,8 @@ body.welcome-open > header {
 .guide-fault-scene[data-phase="broken"] .fault-state circle { fill: #bb6756; }
 .guide-fault-scene[data-phase="broken"] .fault-state text { fill: #a35446; }
 .guide-fault-scene .fault-alert-banner { pointer-events: none; }
-.guide-fault-scene .fault-pill { fill: #b72d38; stroke: #d65159; stroke-width: 1; }
-.guide-fault-scene .fault-pill-label { fill: #fff5f5; font-family: "Lucida Console", "Courier New", monospace; font-size: 15px; font-weight: 700; letter-spacing: .5px; text-anchor: middle; }
+.guide-fault-scene .fault-pill { fill: #a93640; stroke: #e58c93; stroke-width: .8; filter:drop-shadow(0 0 3px #d6515970) drop-shadow(0 0 7px #d6515938); }
+.guide-fault-scene .fault-pill-label { fill: #fff5f5; font-family: "Lucida Console", "Courier New", monospace; font-size: 12px; font-weight: 700; letter-spacing: .4px; text-anchor: middle; }
 .guide-fault-scene[data-phase="broken"] .fault-caption { visibility: hidden; }
 .guide-fault-scene[data-phase="restored"] .fault-state text { fill: #378273; }
 .guide-tool-copy h3 {
@@ -10965,3 +10965,71 @@ body[data-platform="paloalto"] #inspector .vlan-row { grid-template-columns:minm
 .mail-queue-spinner { width:13px; height:13px; fill:none; stroke:var(--teal); stroke-width:2; stroke-dasharray:40 17; animation:mail-queue-spin 1s linear infinite; }
 @keyframes mail-queue-spin { to { transform:rotate(360deg); } }
 @media (prefers-reduced-motion:reduce) { .mail-queue-spinner { animation:none; } }
+
+/* Keep learned-state tables at the routing table typography in the Inspector. */
+#inspector #inspector-table table,
+#inspector #dns-cache table,
+#inspector .nat-table table { font-size:10px; }
+#inspector #inspector-table .cache-countdown,
+#inspector #dns-cache .cache-countdown,
+#inspector .nat-table .cache-countdown { font-size:inherit; }
+
+/* Home email journey: protocol-specific stages, not live simulator traffic. */
+.guide-email-journey { min-width:0; border:1px solid #d8e4eb; border-radius:20px; background:linear-gradient(145deg,#f8fbfd,#edf5f6); overflow:hidden; box-shadow:0 16px 40px #354d6510; }
+.email-scene-top { display:flex; justify-content:space-between; align-items:center; padding:18px 22px 0; color:#617e8c; font-size:10px; font-weight:700; letter-spacing:1.6px; }
+#network-welcome .email-animation-toggle { display:grid; place-items:center; padding:5px; margin:0; border:1px solid #cbdde4; background:#ffffffa6; border-radius:50%; width:30px; height:30px; }
+#network-welcome .email-animation-toggle svg { width:16px; height:16px; fill:none; stroke:#527d80; stroke-width:2; }
+#network-welcome svg.email-journey-scene { display:block; width:100%; height:auto; aspect-ratio:640 / 275; fill:none; stroke:none; }
+.email-journey-scene text { text-anchor:middle; font:600 12px system-ui,sans-serif; fill:#435b70; stroke:none; }
+.email-node { stroke:#59758b; stroke-width:2; stroke-linecap:round; }
+.email-journey-scene .email-domain { font:10px system-ui,sans-serif; fill:#78909f; }
+.email-wires { fill:none; stroke:#b6cdd4; stroke-width:2; stroke-dasharray:4 6; }
+.email-journey-scene .email-protocol text { font:600 10px Consolas,monospace; fill:#507b80; }
+.email-travel-envelope { fill:#fff; stroke:#457f7b; stroke-width:2; filter:drop-shadow(0 4px 5px #305e6530); animation:email-travel 12s ease-in-out infinite; }
+.email-dns-pulse { fill:none; stroke:#7896c3; stroke-width:2; opacity:0; animation:email-dns-pulse 12s ease infinite; }
+.email-inbox-check { opacity:0; animation:email-arrived 12s ease infinite; }
+.email-inbox-check circle { fill:#4d8781; }
+.email-inbox-check path { fill:none; stroke:#fff; stroke-width:2; }
+.email-stage { opacity:0; animation:email-caption 12s linear infinite; }
+.email-stage-2 { animation-delay:3s; }
+.email-stage-3 { animation-delay:6s; }
+.email-stage-4 { animation-delay:9s; }
+.email-scene-foot { padding:14px 16px 18px; text-align:center; color:#6e8593; font-size:11px; }
+.email-animation-paused * { animation-play-state:paused!important; }
+@keyframes email-travel { 0%,5% { transform:translate(70px,178px); opacity:0; } 8% { opacity:1; } 23% { transform:translate(220px,178px); opacity:1; } 26%,47% { transform:translate(220px,178px); opacity:0; } 50% { transform:translate(220px,178px); opacity:1; } 71% { transform:translate(400px,178px); opacity:1; } 74%,79% { transform:translate(400px,178px); opacity:0; } 82% { transform:translate(400px,178px); opacity:1; } 94% { transform:translate(550px,178px); opacity:1; } 97%,100% { transform:translate(550px,178px); opacity:0; } }
+@keyframes email-dns-pulse { 0%,25%,50%,100% { opacity:0; } 31%,43% { opacity:.85; } 37%,48% { opacity:.2; } }
+@keyframes email-arrived { 0%,90%,100% { opacity:0; } 93%,98% { opacity:1; } }
+@keyframes email-caption { 0%,23% { opacity:1; } 25%,100% { opacity:0; } }
+
+/* Match the open, illustrated Home scenes rather than a bordered UI card. */
+#network-welcome .guide-email-journey { border:0; border-radius:0; background:none; box-shadow:none; overflow:visible; }
+.email-domain-art text { font:700 9px system-ui,sans-serif; letter-spacing:2px; fill:#8ba1b3; }
+.email-mailbox-stack { fill:#fff; stroke:#578a84; stroke-width:1.5; opacity:0; animation:email-mailbox 12s ease infinite; }
+.email-dns-query { opacity:0; animation:email-query 12s ease-in-out infinite; }
+.email-journey-scene .email-scene-caption text { font-size:13px; fill:#517a81; }
+@keyframes email-query { 0%,25% { transform:translate(220px,142px); opacity:0; } 28% { opacity:1; } 35% { transform:translate(220px,68px); } 40% { transform:translate(285px,68px); opacity:1; } 47% { transform:translate(220px,68px); opacity:1; } 50%,100% { transform:translate(220px,142px); opacity:0; } }
+@keyframes email-mailbox { 0%,68%,100% { opacity:0; } 73%,95% { opacity:1; } }
+
+.email-client-compose { opacity:0; animation:email-compose 12s ease infinite; }
+.email-typing-lines { stroke-dasharray:44; animation:email-type 12s linear infinite; }
+.email-compose-caret { animation:email-caret .7s steps(1) infinite; }
+.email-client-received { opacity:0; animation:email-client-inbox 12s ease infinite; }
+@keyframes email-compose { 0%,22% { opacity:1; } 30%,100% { opacity:0; } }
+@keyframes email-type { 0% { stroke-dashoffset:44; } 18%,100% { stroke-dashoffset:0; } }
+@keyframes email-caret { 50% { opacity:0; } }
+@keyframes email-client-inbox { 0%,88% { opacity:0; } 92%,98% { opacity:1; } 100% { opacity:0; } }
+
+.email-domain-art > path { fill-opacity:.2; }
+
+.email-mailbox-letters { opacity:0; animation:email-mail-held 12s ease infinite; }
+.email-mailbox-door { transform-origin:-5px 25px; animation:email-mail-door 12s ease infinite; }
+.email-mailbox-flag { transform-origin:29px 16px; transform:rotate(90deg); animation:email-mail-flag 12s ease infinite; }
+.email-beta-mailbox .email-mailbox-letters { animation-name:email-beta-held; }
+.email-beta-mailbox .email-mailbox-door { animation-name:email-beta-door; }
+.email-beta-mailbox .email-mailbox-flag { animation-name:email-beta-flag; }
+@keyframes email-mail-held { 0%,20%,53%,100% { opacity:0; } 25%,48% { opacity:1; } }
+@keyframes email-beta-held { 0%,68%,96%,100% { opacity:0; } 73%,86% { opacity:1; } }
+@keyframes email-mail-door { 0%,17%,31%,45%,59%,100% { transform:translateY(0) scaleY(1); } 23%,25%,51%,53% { transform:translateY(5px) scaleY(2.5); } }
+@keyframes email-beta-door { 0%,66%,80%,84%,98%,100% { transform:translateY(0) scaleY(1); } 72%,74%,90%,92% { transform:translateY(5px) scaleY(2.5); } }
+@keyframes email-mail-flag { 0%,19%,57%,100% { transform:rotate(90deg); } 27%,49% { transform:rotate(0deg); } }
+@keyframes email-beta-flag { 0%,68%,98%,100% { transform:rotate(90deg); } 76%,90% { transform:rotate(0deg); } }
