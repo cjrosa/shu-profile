@@ -11093,8 +11093,8 @@ body[data-platform="paloalto"] #inspector .vlan-row { grid-template-columns:minm
 #examine-body .watch-note-card .note-tooltip-content { max-height:240px; overflow:auto; font-size:11px; line-height:1.4; }
 #examine-body .watch-note-card .note-tooltip-body { padding:6px 8px; }
 #examine-body .watch-note-card .note-mention-link { font-size:10px; }
-#examine-body .watch-note-card .note-tags-footer { display:flex; flex-wrap:wrap; justify-content:flex-start; gap:4px; padding:5px 8px; font-size:10px; }
-#examine-body .watch-note-card .note-tags-footer .note-tag { flex:0 0 auto; width:auto; padding:1px 5px; }
+#examine-body .watch-note-card .note-tags-footer { display:flex; flex-wrap:wrap; justify-content:flex-start; gap:4px 6px; padding:7px 12px; font-size:10px; }
+#examine-body .watch-note-card .note-tags-footer .note-tag { flex:0 0 auto; width:auto; margin:0; padding:1px 5px; }
 .watch-notes-navigation { display:flex; align-items:center; justify-content:center; gap:10px; margin-top:7px; }
 .watch-notes-navigation button { display:inline-flex; align-items:center; justify-content:center; padding:4px; }
 /* Compact header disclosure beside the watched device. */
@@ -11173,3 +11173,10 @@ body[data-platform="paloalto"] #inspector .vlan-row { grid-template-columns:minm
 #port-config .frame-device-pill svg { width:20px; height:20px; }
 #port-config footer { padding:5px 12px; margin-top:6px; gap:5px; }
 #port-config footer button { min-height:26px; padding:3px 9px; font-size:11px; }
+/* Minimum card height belongs to the body, not the tag row. */
+#examine-body .watch-note-stack .watch-note-card[data-stack-depth="0"] { display:flex; flex-direction:column; }
+#examine-body .watch-note-card .note-tooltip-heading { flex:none; }
+#examine-body .watch-note-card .note-tooltip-content { display:flex; flex-direction:column; flex:1 1 auto; min-height:0; }
+#examine-body .watch-note-card .note-tooltip-body { flex:1 0 auto; }
+#examine-body .watch-note-card .note-tags-footer { flex:0 0 auto; min-height:0; height:auto; align-items:center; align-content:flex-start; }
+#examine-body .watch-note-card .note-tags-footer .note-tag { align-self:center; }
