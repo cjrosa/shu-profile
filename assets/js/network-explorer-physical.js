@@ -20,11 +20,15 @@
   }
   // Estimate the bytes represented by a teaching frame, never stringify internal
   // operation IDs or private TLS state. Large modeled payloads remain unsegmented.
-  function frameBytes(f){
-    if(f.type==='ARP')return 64;
+  function payloadBytes(f){
+    if(f.type==='ARP')return 0;
     const bytes=s=>new TextEncoder().encode(String(s)).length;
     const payload=Number.isFinite(f.length)&&f.length>=0?f.length:f.raw?bytes(f.raw):f.data?bytes(f.data):f.dhcp?300:f.dns?80:f.ospf?64:f.icmp?32:0;
-    return Math.max(64,14+(f.vlanTag!==undefined?4:0)+20+(f.protocol==='TCP'?20:8)+payload+4);
+    return payload;
+  }
+  function frameBytes(f){
+    if(f.type==='ARP')return 64;
+    return Math.max(64,14+(f.vlanTag!==undefined?4:0)+20+(f.protocol==='TCP'?20:8)+payloadBytes(f)+4);
   }
   function timing(c,bytes=64){return {frameBytes:bytes,serializationMs:(bytes+8)*8/(c.rateMbps*1000),propagationMs:c.lengthM/profiles[c.medium].speed*1000,ifgMs:96/(c.rateMbps*1000)};}
   function headerSample(f){
@@ -46,18 +50,21 @@
       add('ARP',[0,1,8,0,6,4,0,/request/i.test(f.op||'')?1:2,...mac(f.sha||f.src),...ip(f.sip),...mac(f.tha),...ip(f.tip)],f.sip+' → '+f.tip);
     }else{
       const proto=f.protocol==='TCP'?6:f.protocol==='UDP'?17:f.protocol==='OSPF'?89:1;
-      add('IPv4',[69,null,...num(frameBytes(f)-14-(f.vlanTag!==undefined?4:0)-4,2),null,null,null,null,f.ttl??64,proto,null,null,...ip(f.sip),...ip(f.dip)],f.sip+' → '+f.dip);
+      add('IPv4',[69,null,...num(20+(f.protocol==='TCP'?20:8)+payloadBytes(f),2),null,null,null,null,f.ttl??64,proto,null,null,...ip(f.sip),...ip(f.dip)],f.sip+' → '+f.dip);
       if(proto===6){
         const flags=String(f.flags||'').split(/[ ,|]+/).reduce((v,k)=>v|({FIN:1,SYN:2,RST:4,PSH:8,ACK:16,URG:32}[k]||0),0);
         add('TCP',[...num(f.sport,2),...num(f.dport,2),...num(f.seq,4),...num(f.ack,4),80,flags,...num(f.window,2),null,null,null,null],f.sport+' → '+f.dport+' '+(f.flags||''));
-      }else if(proto===17)add('UDP',[...num(f.sport,2),...num(f.dport,2),...num(frameBytes(f)-14-(f.vlanTag!==undefined?4:0)-20-4,2),null,null],f.sport+' → '+f.dport);
+      }else if(proto===17)add('UDP',[...num(f.sport,2),...num(f.dport,2),...num(8+payloadBytes(f),2),null,null],f.sport+' → '+f.dport);
       else add(proto===1?'ICMP':'Protocol header',proto===1?[({'Echo Request':8,'Echo Reply':0,'Time Exceeded':11,'Destination Unreachable':3})[f.icmp]??null,f.code??0,null,null,null,null,null,null]:Array(8).fill(null),f.icmp||f.protocol);
     }
     const remaining=Math.max(0,frameBytes(f)+8-4-bytes.length);
     // Never stringify protocol objects or private TLS / operation metadata.
     const text=!f.tls?(typeof f.raw==='string'?f.raw:typeof f.data==='string'?f.data:''):'';
     const raw=Array.from(new TextEncoder().encode(text));
-    add(f.type==='ARP'?'Padding':'Payload',Array.from({length:remaining},(_,i)=>raw[i]??null),remaining+' B');
+    const payload=payloadBytes(f);
+    if(f.type!=='ARP')add('Payload',Array.from({length:payload},(_,i)=>raw[i]??null),payload+' B');
+    const padding=Math.max(0,remaining-payload);
+    if(padding)add('Padding',Array(padding).fill(null),padding+' B');
     add('FCS',Array(4).fill(null),'4 B');
     return {bytes,fields};
   }

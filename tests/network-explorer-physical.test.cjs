@@ -83,3 +83,15 @@ test('Inside the Link is a working saved-network-compatible teaching example',()
  const {network:n,clientId}=Examples.physical(Network);assert.ok(n.devices.every(d=>d.watchDecisions.includes('physical')));
  const restored=new Network(n.save());restored.ping(clientId,'192.168.1.2');assert.equal(drain(restored).ok,true);
 });
+
+test('minimum-frame padding is separate from payload and excluded from IP and UDP lengths',()=>{
+ for(const [protocol,length,padding] of [['TCP',0,6],['TCP',3,3],['UDP',0,18],['TCP',100,0]]){
+  const f={type:'IPv4',protocol,length},wire=P.serializeFrame(f);
+  assert.equal(wire.fields.find(f=>f.name==='Payload').length,length);
+  assert.equal(wire.fields.find(f=>f.name==='Padding')?.length||0,padding);
+  assert.equal(wire.bytes.length,P.frameBytes(f)+8);
+  const ip=wire.fields.find(f=>f.name==='IPv4').start;
+  assert.equal(wire.bytes[ip+2]*256+wire.bytes[ip+3],20+(protocol==='TCP'?20:8)+length);
+  if(protocol==='UDP'){const udp=wire.fields.find(f=>f.name==='UDP').start;assert.equal(wire.bytes[udp+4]*256+wire.bytes[udp+5],8+length);}
+ }
+});

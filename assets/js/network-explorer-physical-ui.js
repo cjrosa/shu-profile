@@ -14,9 +14,9 @@
     return '<g class="physical-cable-art" aria-label="'+(fiber?'Fiber cable with optical connectors':'Copper cable with RJ45 connectors')+'"><path d="M59 47H545" fill="none" stroke="'+(fiber?'#b69b46':'#517796')+'" stroke-width="7" stroke-linecap="round"/><path d="M59 46H545" fill="none" stroke="'+(fiber?'#e3c961':'#6089ae')+'" stroke-width="5" stroke-linecap="round"/><path d="M60 44.5H544" fill="none" stroke="'+(fiber?'#fff0aa':'#a5c3da')+'" stroke-width="1.5" stroke-linecap="round"/><path class="physical-cable-window" d="M140 43C154 43 154 33 170 33H426C442 33 442 43 458 43V51C442 51 442 61 426 61H170C154 61 154 51 140 51Z" fill="'+(fiber?'#f5fbff':'#edf3f7')+'" stroke="'+(fiber?'#cbb64c':'#7895b0')+'" stroke-width="1.5"/>'+plug(59)+plug(545)+'</g>';
   }
   function frameStrip(wire,receive=false,deviceName='',device){
-    const field=f=>'<div class="frame-field physical-frame-field" data-start="'+f.start+'" data-length="'+f.length+'"><span>'+esc(f.name)+'</span>'+(/^\d+(?: \+ \d+)? B$/.test(f.value)?'':'<code>'+esc(f.value)+'</code>')+'<i class="physical-scan-window"></i></div>';
+    const field=f=>'<div class="frame-field physical-frame-field" data-start="'+f.start+'" data-length="'+f.length+'"><span>'+esc(f.name)+'</span>'+(['Payload','Padding'].includes(f.name)?'<code>'+f.length+' bytes</code>':/^\d+(?: \+ \d+)? B$/.test(f.value)?'':'<code>'+esc(f.value)+'</code>')+'<i class="physical-scan-window"></i></div>';
     const ethernet=['Destination','Source','802.1Q','Type'],outside=['Preamble / SFD','Padding','FCS'];
-    const payload=wire.fields.filter(f=>f.length&&!ethernet.includes(f.name)&&!outside.includes(f.name));
+    const payload=wire.fields.filter(f=>(f.length||f.name==='Payload')&&!ethernet.includes(f.name)&&!outside.includes(f.name));
     return '<article class="frame-header-card physical-frame-strip '+(receive?'physical-receiving-frame':'physical-sending-frame')+'" aria-label="'+esc(deviceName)+(receive?' reconstructed frame':' transmitted frame')+'"><h4>'+(device?'<svg class="physical-header-device" viewBox="-42 -35 84 72" aria-hidden="true">'+root.NetworkExplorerIcons.device(device)+'</svg>':'')+esc(deviceName)+' <span>&middot; '+(receive?'Receive frame':'Send frame')+'</span></h4><div class="physical-wire-framing">'+wire.fields.filter(f=>f.name==='Preamble / SFD').map(field).join('')+'</div><div class="frame-layer-label">Ethernet II header</div><div class="ethernet-fields">'+wire.fields.filter(f=>ethernet.includes(f.name)).map(field).join('')+'</div><div class="frame-payload"><div class="frame-layer-label">'+(payload[0]?.name==='ARP'?'ARP message':'IPv4 packet')+'</div><div class="packet-fields">'+payload.map(field).join('')+'</div></div><div class="physical-wire-framing">'+wire.fields.filter(f=>f.length&&['Padding','FCS'].includes(f.name)).map(field).join('')+'</div></article>';
   }
   function diagram(c,alwaysVisible=false,n){
@@ -35,7 +35,7 @@
     const {wire}=state,total=wire.bytes.length,index=Math.min(Math.floor(state.position),total-1),done=state.position>=total;
     const field=wire.fields.find(f=>index>=f.start&&index<f.start+f.length);
     el.querySelectorAll('.physical-frame-field').forEach(e=>{
-      const start=Number(e.dataset.start),length=Number(e.dataset.length),fraction=Math.max(0,Math.min(1,(state.position-start)/length));
+      const start=Number(e.dataset.start),length=Number(e.dataset.length),fraction=length?Math.max(0,Math.min(1,(state.position-start)/length)):(state.position>=start?1:0);
       e.style.setProperty('--sent',fraction*100+'%');e.classList.toggle('is-sent',fraction>=1);e.classList.toggle('is-scanning',!done&&index>=start&&index<start+length);
       e.querySelector('i').style.left=Math.min(96,fraction*100)+'%';
     });

@@ -229,3 +229,12 @@ section.physical-evidence { margin:10px 0; padding:0; border:0; border-radius:0;
 .physical-serializer .physical-frame-strip .physical-frame-field.is-scanning>code { color:var(--ink,#23384e); }
 .physical-serializer .physical-receiving-frame .physical-frame-field.is-scanning::after { background:#d8eee8; opacity:.45; }
 .physical-serializer .physical-frame-field.is-scanning .physical-scan-window { background:#3c968c33; }
+
+/* Keep label/value separation and typography identical after Watch address decoration. */
+#examine-body .physical-serializer .physical-frame-field,
+.physical-serializer .physical-frame-field { column-gap:6px; align-items:baseline; }
+.physical-serializer .physical-frame-field>span:has(+code)::after { content:':'; }
+#examine-body .physical-serializer .physical-frame-field>code,
+#examine-body .physical-serializer .physical-frame-field>code *,
+.physical-serializer .physical-frame-field>code,
+.physical-serializer .physical-frame-field>code * { font-family:Consolas,'Courier New',monospace; font-size:11px; font-weight:400; font-style:normal; line-height:1.35; letter-spacing:normal; }
