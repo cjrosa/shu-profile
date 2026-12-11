@@ -4,6 +4,7 @@
   window.NetworkExplorerShortcuts = [
     ['Ctrl+`', 'Open and focus Terminal', 'From the canvas or welcome screen.'],
     ['Ctrl+F', 'Search network', 'Search devices, applications, notes, and incidents.'],
+    ['Ctrl+Alt+F', 'Fit canvas', 'Frame the network outside text fields and dialogs.'],
     ['Ctrl+H', 'Open Message history', 'Review saved messages and network instructions.'],
     ['Ctrl+Shift+P', 'Command palette', 'Search commands and settings.'],
     ['Ctrl+,', 'Open Settings', 'Preferences and keyboard shortcuts.'],

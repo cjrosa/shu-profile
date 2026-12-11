@@ -319,6 +319,17 @@
   }
   get('zoom-slider').min='10';
   get('zoom-reset').onclick=fit;
+  document.addEventListener('keydown', event => {
+    if (event.defaultPrevented || event.isComposing || event.repeat ||
+        !event.ctrlKey || !event.altKey || event.shiftKey || event.metaKey || event.code !== 'KeyF') return;
+    const typing = event.target.closest('textarea,select,input:not([type="range"]):not([type="checkbox"]):not([type="radio"]):not([type="button"]):not([type="submit"])') || event.target.isContentEditable;
+    if (typing ||
+        document.body.classList.contains('welcome-open') ||
+        document.querySelector('dialog[open], [popover]:popover-open') ||
+        !canvas.getClientRects().length || get('zoom-reset').disabled) return;
+    event.preventDefault();
+    get('zoom-reset').click();
+  });
   stage.addEventListener('dblclick', event => {
     if (event.button !== 0 || !canvas.contains(event.target) || event.shiftKey || event.ctrlKey || event.altKey || event.metaKey || spaceHeld || areaMode || areaDrag || itemDrag || pinching) return;
     if (canvas.classList.contains('placing') || !get('cancel-connect').hidden) return;
@@ -328,7 +339,8 @@
     endPan();
     fit();
   });
-  get('zoom-reset').title='Fit network';get('zoom-reset').setAttribute('aria-label','Fit network');
+  get('zoom-reset').title='Fit network (Ctrl+Alt+F)';get('zoom-reset').setAttribute('aria-label','Fit network (Ctrl+Alt+F)');
+  get('zoom-reset').setAttribute('aria-keyshortcuts','Control+Alt+F');
   // Keep the grabbed point under the pointer as the camera reveals more canvas.
   function stopItemDrag() {
     itemDrag = null;

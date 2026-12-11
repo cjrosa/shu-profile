@@ -5282,6 +5282,26 @@
       : d.watchDecisions.map(k => NetworkExplorerWatch.labels[k]).join(", ");
     return "Watch for: " + settings;
   }
+  // Shared category presentation for the inspector picker and canvas menu.
+  function watchCategoryMarkup(key, fallback) {
+    const categories = {
+      arp: ['ARP', 'Neighbor resolution', 'M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4'],
+      routing: ['Routing', 'OSPF / longest-prefix match', 'M4 18V6h7m-3-3 3 3-3 3M4 12h16m-3-3 3 3-3 3'],
+      switching: ['Switching', 'MAC learning / frame forwarding', 'M3 7h18v10H3zM6 10v4m4-4v4m4-4v4m4-4v4'],
+      nat: ['NAT / PAT', 'Address and port translation', 'M3 7h12m-3-3 3 3-3 3M21 17H9m3-3-3 3 3 3M4 15v4m16-14v4'],
+      firewall: ['Firewall', 'Policy and traffic decisions', 'M12 3 4 6v6c0 5 8 9 8 9s8-4 8-9V6zM8 12l3 3 5-6'],
+      icmp: ['ICMP / ping', 'Reachability and diagnostics', 'M3 12h4l3-7 4 14 3-7h4'],
+      tcp: ['TCP', 'Connections and reliable delivery', 'M4 7h16m-4-4 4 4-4 4M20 17H4m4-4-4 4 4 4M8 12h8'],
+      udp: ['UDP', 'Datagrams / DNS / DHCP', 'M3 5h12v9H3zM7 18h14V9m-6 10 3-3-3-3'],
+      other: ['Other decisions', 'Additional device behavior', 'M5 5h4v4H5zM15 5h4v4h-4zM5 15h4v4H5zM15 15h4v4h-4z'],
+      physical: ['Physical', 'Signals and link timing', 'M2 12h4V6h4v12h4V6h4v6h4'],
+      smtp: ['SMTP', 'Mail delivery decisions', 'M3 5h18v14H3zM3 5l9 7 9-7'],
+      mx: ['MX selection', 'Mail server routing', 'M4 5h16v10H4zM8 19h8m-4-4v4M4 5l8 6 8-6'],
+      imap: ['IMAP', 'Mailbox access', 'M4 4h16v16H4zM4 13h5l1 3h4l1-3h5'],
+    };
+    const [title, detail, path] = categories[key] || [fallback, '', 'M5 5h14v14H5z'];
+    return '<span class="watch-category-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="' + path + '"/></svg></span><span class="watch-category-copy"><span class="watch-category-title">' + esc(title) + '</span><span class="watch-category-detail">' + esc(detail) + '</span></span>';
+  }
   function bindWatch(d, appType) {
     const button = $("watch"), key = appType ? appWatchKey(appType) : "watch";
     button.hidden = !d;
@@ -5299,7 +5319,7 @@
       const drawMenu = () => {
         const current = net.device(d.id);
         watchMenu.innerHTML = '<strong>Watch for...</strong><div class="watch-presets"><button type="button" data-mode="off" aria-pressed="' + !current[key] + '">Off</button><button type="button" data-mode="all" aria-pressed="' + (!!current[key] && ((appType&&!mailApp) || !Array.isArray(current[decisionKey]))) + '">All</button></div>' +
-          keys.map(k => '<label><input type="checkbox" role="switch" value="' + k + '" ' + (current[key] && (!Array.isArray(current[decisionKey]) || current[decisionKey].includes(k)) ? 'checked' : '') + '><span class="watch-option-track" aria-hidden="true"></span><span>' + esc(labels[k]) + '</span></label>').join('');
+          keys.map(k => '<label class="watch-category-row"><input type="checkbox" role="switch" value="' + k + '" ' + (current[key] && (!Array.isArray(current[decisionKey]) || current[decisionKey].includes(k)) ? 'checked' : '') + '><span class="watch-option-track" aria-hidden="true"></span>' + watchCategoryMarkup(k, labels[k]) + '</label>').join('');
         watchMenu.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
           const current = net.device(d.id);
           current[key] = b.dataset.mode === "all";
@@ -8090,6 +8110,7 @@
           {label:"All decisions", checked:()=>!!net.device(id).watch&&!Array.isArray(net.device(id).watchDecisions), run:()=>{const current=net.device(id);current.watch=true;delete current.watchDecisions;render();}},
           ...NetworkExplorerWatch.options(device).map(key=>({
             label:NetworkExplorerWatch.labels[key],
+            category:key,
             checked:()=>{const current=net.device(id);return !!current.watch&&(!Array.isArray(current.watchDecisions)||current.watchDecisions.includes(key));},
             run:()=>{const current=net.device(id),keys=NetworkExplorerWatch.options(current);const chosen=new Set(current.watch?(current.watchDecisions||keys):[]);if(chosen.has(key))chosen.delete(key);else chosen.add(key);current.watch=chosen.size>0;current.watchDecisions=[...chosen];if(chosen.size===keys.length)delete current.watchDecisions;render();},
           })),
@@ -8173,6 +8194,10 @@
             item.setAttribute("aria-checked", String(child.checked()));
             item.classList.add("context-watch-choice");
             item.innerHTML = '<svg class="context-check" viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"/></svg><span>' + esc(child.label) + '</span>';
+            if (child.category) {
+              item.classList.add('watch-category-row');
+              item.innerHTML = watchCategoryMarkup(child.category, child.label) + '<span class="context-category-toggle" aria-hidden="true"></span>';
+            }
           }
           item.onclick = () => {
             if (!child.checked) closeContext();
@@ -8267,7 +8292,9 @@
   document.addEventListener("pointerdown", (event) => {
     if (!contextMenu.contains(event.target)) closeContext();
   }, true); // Dismiss before canvas pan/drag handlers stop propagation.
-  document.addEventListener("scroll", () => closeContext(), true);
+  document.addEventListener("scroll", event => {
+    if (!contextMenu.contains(event.target)) closeContext();
+  }, true);
   window.addEventListener("resize", () => closeContext());
   function completeCommand(input) {
     const d = cliDevice();
