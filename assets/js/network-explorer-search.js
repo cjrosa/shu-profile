@@ -26,10 +26,11 @@ window.NetworkExplorerSearch = {
       const bounds = toolbar.getBoundingClientRect();
       const width = Math.min(320, Math.max(160, toolbar.clientWidth * .35));
       const left = bounds.left + bounds.width / 2 - width / 2;
-      const rightToggle = $("toggle-right").getBoundingClientRect();
+      const rightToggle = $("toggle-right");
+      const rightEdge = rightToggle.parentElement === toolbar ? rightToggle.getBoundingClientRect().left : bounds.right;
       const occupied = [...toolbar.children].filter(el => el !== searchField && el.id !== "toggle-right" && !(el.id === "connection-hint" && !el.textContent.trim()) && el.getClientRects().length);
       const leftEdge = Math.max(bounds.left, ...occupied.map(el => el.getBoundingClientRect().right));
-      toolbar.classList.toggle("search-centered", left >= leftEdge + 12 && left + width <= rightToggle.left - 12);
+      toolbar.classList.toggle("search-centered", left >= leftEdge + 12 && left + width <= rightEdge - 12);
     };
     let centerFrame = 0;
     const scheduleCenter = () => {

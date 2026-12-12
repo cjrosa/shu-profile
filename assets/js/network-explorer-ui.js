@@ -5444,6 +5444,14 @@
     const tab = $(name+'-tab');
     tab.onclick = () => showRightTab(name === 'watch');
     tab.onkeydown = e => {
+      if ($('right-panel').classList.contains('pane-collapsed')) {
+        if (['ArrowUp','ArrowDown','Home','End'].includes(e.key)) {
+          e.preventDefault();
+          const next = e.key === 'Home' ? 'inspector' : e.key === 'End' ? 'watch' : name === 'watch' ? 'inspector' : 'watch';
+          $(next+'-tab').focus();
+        }
+        return;
+      }
       if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
       e.preventDefault();
       const watches = e.key === 'End' || (e.key !== 'Home' && name === 'inspector');
@@ -5553,7 +5561,7 @@
     syncExternal();
   }
   function openInspector() {
-    if ($("right-panel").hidden) $("toggle-right").click();
+    if ($("right-panel").classList.contains("pane-collapsed")) $("toggle-right").click();
   }
   function select(id) {
     if (net.device(id)) openInspector();
@@ -7119,7 +7127,7 @@
     appPalette.querySelector(".palette").append(button);
   }
   const toolsPalette=document.createElement('section');
-  toolsPalette.innerHTML='<h2 class="palette-heading" tabindex="0"><svg class="palette-heading-icon" viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/></svg><span>Tools</span></h2><div class="palette"><button id="add-nmap-application" type="button"><svg viewBox="-30 -26 60 52">'+appGlyph('nmap')+'</svg><span>Nmap</span></button></div>';
+  toolsPalette.innerHTML='<h2 class="palette-heading" tabindex="0"><svg class="palette-heading-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="M13 10.5 5 20a1.7 1.7 0 0 1-2.5-2.3l8.5-9M8 6l3.5-3c3.8-.3 6.8 1.1 9 4.7-2.5-1.1-4.2-1.2-5.5.4l1.8 1.8-3.1 3.1L8 7.3Z"/></svg><span>Tools</span></h2><div class="palette"><button id="add-nmap-application" type="button"><svg viewBox="-30 -26 60 52">'+appGlyph('nmap')+'</svg><span>Nmap</span></button></div>';
   const generatorButton=document.createElement('button');generatorButton.id='add-generator-application';generatorButton.type='button';generatorButton.innerHTML='<svg viewBox="-30 -26 60 52">'+appGlyph('generator')+'</svg><span>Traffic Generator</span>';toolsPalette.querySelector('.palette').append(generatorButton);
   const spooferButton=document.createElement('button');spooferButton.id='add-spoofer-application';spooferButton.type='button';spooferButton.innerHTML='<svg viewBox="-30 -26 60 52">'+appGlyph('spoofer')+'</svg><span>ARP Spoofer</span>';toolsPalette.querySelector('.palette').append(spooferButton);
   $('left-panel').append(toolsPalette);
@@ -7698,63 +7706,28 @@
   document.addEventListener("pointerdown", e => { if (!arrangeMenu.contains(e.target) && !arrangeButton.contains(e.target)) closeArrangeMenu(); });
   arrangeMenu.addEventListener("focusout", e => { if (!arrangeMenu.contains(e.relatedTarget) && e.relatedTarget !== arrangeButton) closeArrangeMenu(); });
   window.addEventListener("resize", closeArrangeMenu);
-  const compactPalette = document.createElement("aside");
-  compactPalette.id = "compact-palette";
-  compactPalette.hidden = true;
-  compactPalette.setAttribute("aria-label", "Devices");
-  compactPalette.innerHTML = ["host", "switch", "router", "firewall", "ap", "laptop"]
-    .map(
-      (type) =>
-        '<button type="button" class="compact-device" data-add-type="' +
-        type +
-        '" aria-label="Add ' +
-        type +
-        '"><svg viewBox="-42 -35 84 72" aria-hidden="true">' +
-        icon({ type }) +
-        '</svg><span role="tooltip">Add ' +
-        type +
-        "</span></button>",
-    )
-    .join("");
-  $("left-panel").after(compactPalette);
-  compactPalette
-    .querySelectorAll("[data-add-type]")
-    .forEach(
-      (button) =>
-        (button.onclick = () => addFromPalette(button.dataset.addType)),
-    );
-  const appDivider = document.createElement("div");
-  appDivider.className = "compact-palette-divider";
-  appDivider.setAttribute("role", "separator");
-  compactPalette.append(appDivider);
-  for (const type of ["dhcp", "dns", "web", "browser", "echo", "nmap", "generator", "spoofer", "mailserver", "mailclient"]) {
-    const button = document.createElement("button");
-    button.className = "compact-device compact-application";
-    button.innerHTML =
-      '<svg viewBox="-30 -26 60 52">' +
-      appGlyph(type) +
-      '</svg><span role="tooltip">' +
-      appLabel(type) +
-      "</span>";
-    bindApplicationButton(button, type);
-    compactPalette.append(button);
-  }
-  const compactCertificate=certificateButton.cloneNode(true);compactCertificate.id='compact-certificate';compactCertificate.querySelector('span').setAttribute('role','tooltip');compactCertificate.className='compact-device compact-application';compactCertificate.onclick=certificateButton.onclick;compactCertificate.ondragstart=certificateButton.ondragstart;compactPalette.append(compactCertificate);
   for (const side of ["left", "right"]) {
-    $("toggle-" + side).onclick = () => {
-      const panel = $(side + "-panel"),
-        button = $("toggle-" + side);
-      panel.hidden = !panel.hidden;
-      if (side === "left") compactPalette.hidden = panel.hidden === false;
-      document
-        .querySelector("main")
-        .classList.toggle(side + "-collapsed", panel.hidden);
-      button.setAttribute("aria-expanded", String(!panel.hidden));
-      const label =
-        (panel.hidden ? "Show" : "Collapse") + " " + side + " panel";
-      button.setAttribute("aria-label", label);
-      button.title = label;
-    };
+    const panel = $(side + "-panel"), button = $("toggle-" + side);
+    const tabs = panel.querySelector(".pane-tabs");
+    const header = document.createElement("div");
+    header.className = "pane-tab-header";
+    tabs.before(header);
+    header.append(tabs, button);
+    function setCollapsed(collapsed) {
+      if (collapsed && panel.contains(document.activeElement)) document.activeElement.blur();
+      panel.classList.toggle('pane-collapsed', collapsed);
+      panel.closest('main').classList.toggle(side + '-collapsed', collapsed);
+      tabs.setAttribute('aria-orientation', collapsed ? 'vertical' : 'horizontal');
+      button.setAttribute('aria-expanded', String(!collapsed));
+      button.hidden = collapsed;
+      if (collapsed) {
+        if (side === 'right') setWatchPicking(false);
+      }
+    }
+    button.onclick = () => setCollapsed(!panel.classList.contains('pane-collapsed'));
+    tabs.addEventListener('click', event => {
+      if (panel.classList.contains('pane-collapsed') && event.target.closest('[role="tab"]')) setCollapsed(false);
+    }, true);
   }
   function bindTerminalFocus(doc) {
     doc.addEventListener("click", (event) => {
@@ -10065,7 +10038,7 @@
   const noteTool = document.createElement("section");
   noteTool.className = "note-palette";
   noteTool.innerHTML =
-    '<h2>Other</h2><button id="add-note" class="wide" type="button" title="Place a note on the canvas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h14a1.5 1.5 0 0 1 1.5 1.5v10L15 20.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5ZM15 20.5V15h5.5M7.5 8h9M7.5 11.5h6"/></svg><span>Note</span></button>';
+    '<h2 class="palette-heading"><svg class="palette-heading-icon" viewBox="0 0 24 24" aria-hidden="true"><path d="m4 8 8-4 8 4-8 4zM4 12l8 4 8-4M4 16l8 4 8-4"/></svg><span>Other</span></h2><button id="add-note" class="wide" type="button" title="Place a note on the canvas"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 3.5h14a1.5 1.5 0 0 1 1.5 1.5v10L15 20.5H5A1.5 1.5 0 0 1 3.5 19V5A1.5 1.5 0 0 1 5 3.5ZM15 20.5V15h5.5M7.5 8h9M7.5 11.5h6"/></svg><span>Note</span></button>';
   const otherItems = document.createElement('div');
   otherItems.className = 'palette';
   const noteButton = noteTool.querySelector('#add-note');
@@ -10082,13 +10055,14 @@
   };
   function paletteItem(button){
     if(button.dataset.paletteApplication)return {kind:'application',type:button.dataset.paletteApplication};
-    if(['add-certificate','compact-certificate'].includes(button.id))return {kind:'certificate',type:'certificate'};
+    if(button.id==='add-certificate')return {kind:'certificate',type:'certificate'};
     if(button.id==='add-note')return {kind:'note',type:'note'};
     const type=button.dataset.addType||button.id.replace(/^add-/,'');
     if(['host','switch','router','firewall','ap','laptop'].includes(type))return {kind:'device',type};
     return null;
   }
-  for(const root of [$('left-panel'),compactPalette]){
+  {
+    const root = $('left-panel');
     root.querySelectorAll('button').forEach(button=>{if(paletteItem(button))button.draggable=true;});
     root.addEventListener('dragstart',e=>{
       const button=e.target.closest('button'),item=button&&paletteItem(button);
@@ -10360,10 +10334,13 @@
 
   const palettePanel = document.createElement("section");
   palettePanel.className = "unified-palette";
-  palettePanel.setAttribute("aria-labelledby", "palette-title");
-  palettePanel.innerHTML =
-    '<h2 id="palette-title"><svg class="palette-heading-icon" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="3" width="7" height="7" rx="1"/><rect x="14" y="3" width="7" height="7" rx="1"/><rect x="3" y="14" width="7" height="7" rx="1"/><rect x="14" y="14" width="7" height="7" rx="1"/></svg><span>Palette</span></h2>';
-  for (const section of [...$("left-panel").children])
+  palettePanel.id = "palette-view";
+  palettePanel.setAttribute("role", "tabpanel");
+  palettePanel.setAttribute("aria-labelledby", "palette-tab");
+  palettePanel.innerHTML = '<label class="palette-filter"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10" cy="10" r="6"/><path d="m15 15 5 5"/></svg><input type="search" placeholder="Filter palette" aria-label="Filter palette"></label>';
+  const paletteFilter = palettePanel.querySelector('input');
+  const paletteGroups = [];
+  for (const section of $("left-panel").querySelectorAll(":scope > section"))
     palettePanel.append(section);
   for (const section of palettePanel.querySelectorAll(':scope > section')) {
     const heading = section.querySelector(':scope > h2');
@@ -10381,73 +10358,87 @@
     let collapsed = false; try { collapsed = localStorage.getItem(key) === 'collapsed'; } catch {}
     update(collapsed);
     toggle.onclick = () => { update(!content.hidden); try { localStorage.setItem(key, content.hidden ? 'collapsed' : 'expanded'); } catch {} };
+    paletteGroups.push({section, name:name.toLowerCase(), content, toggle, update, items:[...content.querySelectorAll('button:not([hidden])')]});
   }
-  $("left-panel").append(palettePanel);
-  compactPalette.setAttribute("aria-label", "Palette");
-  const noteDivider = document.createElement("div");
-  noteDivider.className = "compact-palette-divider";
-  noteDivider.setAttribute("role", "separator");
-  compactPalette.append(noteDivider);
-  const compactNote = document.createElement("button");
-  compactNote.id = "compact-add-note";
-  compactNote.className = "compact-device compact-note";
-  compactNote.setAttribute("aria-label", "Add note");
-  compactNote.title = "Place a note on the canvas";
-  compactNote.innerHTML = noteSymbol();
-  compactNote.onclick = () => $("add-note").click();
-  compactPalette.append(compactNote);
-  const inspectorDivider = document.createElement("div"),
-    workspace = $("right-panel").parentElement;
-  inspectorDivider.id = "inspector-divider";
-  inspectorDivider.tabIndex = 0;
-  inspectorDivider.setAttribute("role", "separator");
-  inspectorDivider.setAttribute("aria-orientation", "vertical");
-  inspectorDivider.setAttribute("aria-label", "Resize inspector");
-  inspectorDivider.title = "Drag to resize; use Left and Right arrow keys";
-  workspace.append(inspectorDivider);
-  const placeDivider = () => {
-    const r = $("right-panel").getBoundingClientRect(),
-      m = workspace.getBoundingClientRect();
-    inspectorDivider.style.left = r.left - m.left - inspectorDivider.offsetWidth + "px";
-    inspectorDivider.setAttribute("aria-valuenow", Math.round(r.width));
+  const noMatches = document.createElement('p');
+  noMatches.className = 'hint'; noMatches.textContent = 'No matching items.'; noMatches.hidden = true;
+  palettePanel.append(noMatches);
+  paletteFilter.oninput = () => {
+    const query = paletteFilter.value.trim().toLowerCase();
+    let matches = 0;
+    for (const group of paletteGroups) {
+      let count = 0;
+      for (const item of group.items) {
+        const label = [group.name, item.textContent, item.getAttribute('aria-label'), item.title].join(' ').toLowerCase();
+        item.classList.toggle('palette-filter-miss', !label.includes(query));
+        if (label.includes(query)) count++;
+      }
+      group.section.hidden = !!query && !count;
+      if (query) {
+        group.wasCollapsed ??= group.content.hidden;
+        group.update(false);
+      } else if (group.wasCollapsed !== undefined) {
+        group.update(group.wasCollapsed);
+        delete group.wasCollapsed;
+      }
+      group.toggle.disabled = !!query;
+      matches += count;
+    }
+    noMatches.hidden = !query || matches > 0;
   };
-  const sizeInspector = (width) => {
-    const max = Math.max(200, Math.min(520, workspace.clientWidth - 420));
-    workspace.style.setProperty(
-      "--inspector-width",
-      Math.max(200, Math.min(max, width)) + "px",
-    );
-    placeDivider();
-  };
-  let inspectorResize = null;
-  inspectorDivider.onpointerdown = (e) => {
-    if (e.button !== 0) return;
-    e.preventDefault();
-    inspectorResize = {
-      x: e.clientX,
-      width: $("right-panel").getBoundingClientRect().width,
-    };
-    inspectorDivider.setPointerCapture(e.pointerId);
-  };
-  inspectorDivider.onpointermove = (e) => {
-    if (inspectorResize)
-      sizeInspector(inspectorResize.width + inspectorResize.x - e.clientX);
-  };
-  inspectorDivider.onpointerup = inspectorDivider.onpointercancel = () => {
-    inspectorResize = null;
-  };
-  inspectorDivider.onkeydown = (e) => {
-    if (["ArrowLeft", "ArrowRight"].includes(e.key)) {
-      e.preventDefault();
-      sizeInspector(
-        $("right-panel").getBoundingClientRect().width +
-          (e.key === "ArrowLeft" ? 20 : -20),
-      );
+  paletteFilter.onkeydown = event => {
+    if (event.key === 'Escape' && paletteFilter.value) {
+      event.preventDefault(); event.stopPropagation(); paletteFilter.value = ''; paletteFilter.oninput();
     }
   };
-  new ResizeObserver(placeDivider).observe(workspace);
-  new ResizeObserver(placeDivider).observe($("right-panel"));
-  placeDivider();
+  $("left-panel").append(palettePanel);
+  const workspace = $("right-panel").parentElement;
+  for (const [side, name, minWidth] of [["left", "palette", 150], ["right", "inspector", 200]]) {
+    const panel = $(side + "-panel");
+    const divider = document.createElement("div");
+    divider.id = name + "-divider";
+    divider.className = "pane-divider";
+    divider.tabIndex = 0;
+    divider.setAttribute("role", "separator");
+    divider.setAttribute("aria-orientation", "vertical");
+    divider.setAttribute("aria-label", "Resize " + name);
+    divider.setAttribute("aria-controls", panel.id);
+    divider.title = "Drag to resize; use Left and Right arrow keys";
+    workspace.append(divider);
+    const direction = side === "left" ? 1 : -1;
+    const otherPanel = $(side === "left" ? "right-panel" : "left-panel");
+    const maxWidth = () => Math.max(minWidth, Math.min(520, workspace.clientWidth - otherPanel.offsetWidth - 280));
+    function position() {
+      const bounds = panel.getBoundingClientRect();
+      const edge = side === "left" ? bounds.right : bounds.left - divider.offsetWidth;
+      divider.style.left = edge - workspace.getBoundingClientRect().left + "px";
+      divider.setAttribute("aria-valuemin", minWidth);
+      divider.setAttribute("aria-valuemax", maxWidth());
+      divider.setAttribute("aria-valuenow", Math.round(bounds.width));
+    }
+    function resize(width) {
+      workspace.style.setProperty("--" + name + "-width", Math.max(minWidth, Math.min(maxWidth(), width)) + "px");
+    }
+    let drag = null;
+    divider.onpointerdown = event => {
+      if (event.button !== 0) return;
+      event.preventDefault();
+      drag = {x:event.clientX, width:panel.getBoundingClientRect().width};
+      divider.setPointerCapture(event.pointerId);
+    };
+    divider.onpointermove = event => {
+      if (drag) resize(drag.width + direction * (event.clientX - drag.x));
+    };
+    divider.onlostpointercapture = () => { drag = null; };
+    divider.onkeydown = event => {
+      if (!["ArrowLeft", "ArrowRight"].includes(event.key)) return;
+      event.preventDefault();
+      resize(panel.offsetWidth + direction * (event.key === "ArrowRight" ? 20 : -20));
+    };
+    const observer = new ResizeObserver(position);
+    for (const el of [panel, otherPanel, workspace]) observer.observe(el);
+    position();
+  }
 
   const undoButton = document.createElement("button"),
     redoButton = document.createElement("button");
