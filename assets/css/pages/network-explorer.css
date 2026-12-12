@@ -2976,10 +2976,22 @@ body.external-panel-page[data-panel="examine"] {
   filter: drop-shadow(0 0 5px #284d73);
 }
 #flight-inspection {
-  width: min(600px, 94vw);
+  width: min(580px, calc(100vw - 24px));
+  max-height: calc(100dvh - 24px);
+  box-sizing: border-box;
+  border-radius: 10px;
 }
+#flight-inspection[open] { display: flex; flex-direction: column; overflow: hidden; }
+#flight-inspection .dialog-header { flex: none; }
+#flight-inspection .dialog-header h2 { line-height: 1.3; }
+#flight-inspection .dialog-header p { margin: 2px 0 0; line-height: 1.4; overflow-wrap: anywhere; }
+#flight-inspection > footer { flex: none; justify-content: flex-end; }
+#flight-inspection > footer > span { min-width: 0; margin-right: auto; }
+#flight-inspection #close-flight { flex: none; margin: 0; }
 #flight-frame {
-  padding: 16px 20px;
+  min-height: 0;
+  overflow-y: auto;
+  padding: 10px 12px;
 }
 .route-table-wrap {
   overflow-x: auto;
@@ -8644,6 +8656,13 @@ body.welcome-open:not(.external-panel-page) > main > .center {
   pointer-events: all;
   cursor: pointer;
 }
+#links .connection-watch-eye {
+  fill: #fff;
+  stroke: #287d78;
+  stroke-width: 1.8;
+  stroke-linejoin: round;
+  cursor: pointer;
+}
 .canvas-network-actions #new,
 .canvas-network-actions .examples-menu {
   display: none !important;
@@ -9651,36 +9670,36 @@ body:not(.external-panel-page) #left-panel > .unified-palette {
 .canvas-toolbar #cancel-connect { box-sizing:border-box; height:24px; min-height:24px; padding:2px 7px; margin:0; flex:0 0 auto; font-weight:500; font-family:inherit; font-size:11px; line-height:18px; border:1px solid var(--line); border-radius:4px; background:transparent; color:var(--ink); white-space:nowrap; }
 .canvas-toolbar #cancel-connect:hover { background:#e9f3f2; border-color:var(--teal); }
 .canvas-toolbar #cancel-connect[hidden] { display:none; }
-/* Compact Watch evidence in both the dialog and detached window. */
-:is(#examine, .external-examine) > .dialog-header { padding:6px 10px; }
-:is(#examine, .external-examine) .dialog-header h2 { font-size:15px; margin:2px 0; }
-:is(#examine, .external-examine) .dialog-header p { font-size:11px; }
-:is(#examine, .external-examine) > #examine-body { padding:8px 10px; font-size:12px; line-height:1.4; }
-:is(#examine, .external-examine) > footer { padding:5px 10px; gap:8px; }
-:is(#examine, .external-examine) > footer button { min-height:26px; padding:3px 9px; font-size:12px; line-height:18px; border-radius:4px; }
-:is(#examine, .external-examine) .examine-watch-control { padding:3px 6px; min-height:26px; box-sizing:border-box; font-size:11px; }
-#examine-body .frame-comparison { gap:8px; margin-top:0; }
-#examine-body .frame-header-card { border-radius:5px; }
-#examine-body .frame-header-card h4 { padding:3px 6px; font-size:12px; background:#fafbfd; }
-#examine-body .frame-layer-label { padding:2px 5px; }
-#examine-body .frame-field { padding:3px 5px; gap:1px; }
-#examine-body .frame-field code { line-height:1.35; }
-#examine-body .frame-value-row {
+/* Shared compact evidence styling: Watch, detached Watch, and Frame in flight. */
+:is(#examine, .external-examine, #flight-inspection) > .dialog-header { padding:6px 10px; }
+:is(#examine, .external-examine, #flight-inspection) .dialog-header h2 { font-size:15px; margin:2px 0; }
+:is(#examine, .external-examine, #flight-inspection) .dialog-header p { font-size:11px; }
+:is(#examine, .external-examine, #flight-inspection) > :is(#examine-body, #flight-frame) { padding:8px 10px; font-size:12px; line-height:1.4; }
+:is(#examine, .external-examine, #flight-inspection) > footer { padding:5px 10px; gap:8px; }
+:is(#examine, .external-examine, #flight-inspection) > footer button { min-height:26px; padding:3px 9px; font-size:12px; line-height:18px; border-radius:4px; }
+:is(#examine, .external-examine, #flight-inspection) .examine-watch-control { padding:3px 6px; min-height:26px; box-sizing:border-box; font-size:11px; }
+:is(#examine-body, #flight-frame) .frame-comparison { gap:8px; margin-top:0; }
+:is(#examine-body, #flight-frame) .frame-header-card { border-radius:5px; }
+:is(#examine-body, #flight-frame) .frame-header-card h4 { padding:3px 6px; font-size:12px; background:#fafbfd; }
+:is(#examine-body, #flight-frame) .frame-layer-label { padding:2px 5px; }
+:is(#examine-body, #flight-frame) .frame-field { padding:3px 5px; gap:1px; }
+:is(#examine-body, #flight-frame) .frame-field code { line-height:1.35; }
+:is(#examine-body, #flight-frame) .frame-value-row {
   display:flex;
   align-items:center;
   gap:4px;
   min-width:0;
   width:max-content;
 }
-#examine-body .ethernet-fields, #examine-body .packet-fields { overflow-x:auto; }
-#examine-body p .frame-device-pill,
-#examine-body .evidence > .frame-device-pill {
+:is(#examine-body, #flight-frame) .ethernet-fields, :is(#examine-body, #flight-frame) .packet-fields { overflow-x:auto; }
+:is(#examine-body, #flight-frame) p .frame-device-pill,
+:is(#examine-body, #flight-frame) .evidence > .frame-device-pill {
   vertical-align:middle;
   margin-top:0;
 }
-#examine-body .frame-value-row > code { flex:none; white-space:nowrap; }
-#examine-body .frame-value-row .frame-device-pill,
-#examine-body .watch-address-pills .frame-device-pill {
+:is(#examine-body, #flight-frame) .frame-value-row > code { flex:none; white-space:nowrap; }
+:is(#examine-body, #flight-frame) .frame-value-row .frame-device-pill,
+:is(#examine-body, #flight-frame) .watch-address-pills .frame-device-pill {
   flex:none;
   align-self:center;
   margin-top:0;
@@ -9689,10 +9708,10 @@ body:not(.external-panel-page) #left-panel > .unified-palette {
   font-size:9px;
   white-space:nowrap;
 }
-#examine-body .frame-value-row .frame-device-pill svg { width:12px; height:12px; }
-#examine-body .frame-payload { margin:4px; }
-#examine-body .frame-message { padding:4px 6px; }
-#examine-body .frame-schematic-note { margin:4px 0 7px; }
+:is(#examine-body, #flight-frame) .frame-value-row .frame-device-pill svg { width:12px; height:12px; }
+:is(#examine-body, #flight-frame) .frame-payload { margin:4px; }
+:is(#examine-body, #flight-frame) .frame-message { padding:4px 6px; }
+:is(#examine-body, #flight-frame) .frame-schematic-note { margin:4px 0 7px; }
 #examine-body h3 { margin:8px 0 4px; padding:4px 6px; font-size:12px; line-height:1.4; background:var(--pale); border-block:1px solid var(--line); }
 #examine-body p { margin:5px 0; }
 #examine-body table { margin:4px 0; font-size:11px; border-collapse:collapse; }

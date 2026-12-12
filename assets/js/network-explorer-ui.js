@@ -58,6 +58,11 @@
   function adoptTrafficNetwork(next) {
     const identity = networkIdentity();
     const keepLink = linkedNetwork === net;
+    for (const link of next.links) {
+      const current = net.links.find(l => l.id === link.id);
+      if (current?.watch !== undefined) link.watch = current.watch;
+      else delete link.watch;
+    }
     for(const [id,state] of Object.entries(net.echo||{})){if(next.echo?.[id]){next.echo[id].selected=state.selected;next.echo[id].ui=state.ui;for(const t of state.threads){const other=next.echo[id].threads.find(x=>x.id===t.id);if(other)other.breakpoints=t.breakpoints;}}}
     net = terminalSessions.adopt(net, next);
     if (keepLink) linkedNetwork = net;
@@ -1838,7 +1843,7 @@
           '" tabindex="0" role="button" aria-label="' + (l.medium==='wifi'?'Wi-Fi ':'Cable ') +
           esc(a.name) +
           " to " +
-          esc(b.name) +
+          esc(b.name) + (l.watch ? ', watching frames' : '') +
           '"><path d="' +
           pathData(route) +
           '" fill="none" stroke="transparent" stroke-width="20"/><path d="' +
@@ -1861,11 +1866,11 @@
           (a.y * 0.3 + b.y * 0.7 - 8) +
           '" font-size="11" fill="#61758a">' +
           esc(b.ports.find((p) => p.id === l.bp).name + (b.ports.find(p=>p.id===l.bp).mode==='trunk'?' (Trunk)':'')) +
-          '</text><circle class="cable-select-handle" cx="' +
-          handle.x +
-          '" cy="' +
-          handle.y +
-          '" r="6"/></g>'
+          '</text>' +
+          (l.watch
+            ? `<g class="connection-watch-eye" transform="translate(${handle.x - 10} ${handle.y - 8})" aria-hidden="true"><path d="M1 8s3.5-6 9-6 9 6 9 6-3.5 6-9 6S1 8 1 8Z"/><circle cx="10" cy="8" r="2.6"/></g>`
+            : `<circle class="cable-select-handle" cx="${handle.x}" cy="${handle.y}" r="6"/>`) +
+          '</g>'
         );
       })
       .join("");
@@ -4099,9 +4104,12 @@
         esc(d.name) +
         "</span>"
       : l
-        ? (l.medium === "wifi" ? "Wireless association" : "Ethernet connection")
+        ? '<svg class="inspector-device-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
+          (l.medium === "wifi"
+            ? '<path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8.5 16a6 6 0 0 1 7 0"/><circle cx="12" cy="20" r="1"/></svg><span>Wireless association</span>'
+            : '<path d="M3 4h7v6H3zM5 2v2m3-2v2m-1.5 6v3a3 3 0 0 0 3 3h5M15 13h6v7h-6zm2 7v2m2-2v2"/></svg><span>Ethernet connection</span>')
         : "Inspector";
-    bindWatch(d);
+    bindWatch(d || l, undefined, !!l);
     if (d) {
       $("inspector").innerHTML =
         '<div class="application-inspector-content"><label>Name<input id="device-name" maxlength="40" value="' +
@@ -4300,7 +4308,7 @@
       return false;
     }
     const doc = popup.document;
-    if (key === 'examine') doc.addEventListener('keydown', finishWatchShortcut, true);
+    if (key === 'examine') doc.addEventListener('keydown', watchAdvanceShortcut, true);
     doc.title = title;
     const css = doc.createElement("link");
     css.rel = "stylesheet";
@@ -5285,6 +5293,7 @@
   // Shared category presentation for the inspector picker and canvas menu.
   function watchCategoryMarkup(key, fallback) {
     const categories = {
+      frames: ['All frames', 'Traffic in either direction', 'M3 5h18v14H3zM7 9h10M7 13h6'],
       arp: ['ARP', 'Neighbor resolution', 'M4 8h16m-4-4 4 4-4 4M20 16H4m4-4-4 4 4 4'],
       routing: ['Routing', 'OSPF / longest-prefix match', 'M4 18V6h7m-3-3 3 3-3 3M4 12h16m-3-3 3 3-3 3'],
       switching: ['Switching', 'MAC learning / frame forwarding', 'M3 7h18v10H3zM6 10v4m4-4v4m4-4v4m4-4v4'],
@@ -5302,35 +5311,37 @@
     const [title, detail, path] = categories[key] || [fallback, '', 'M5 5h14v14H5z'];
     return '<span class="watch-category-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="' + path + '"/></svg></span><span class="watch-category-copy"><span class="watch-category-title">' + esc(title) + '</span><span class="watch-category-detail">' + esc(detail) + '</span></span>';
   }
-  function bindWatch(d, appType) {
+  function bindWatch(d, appType, connection = false) {
     const button = $("watch"), key = appType ? appWatchKey(appType) : "watch";
     button.hidden = !d;
     if (!d) return;
     const mailApp=["mailserver","mailclient"].includes(appType), decisionKey=mailApp?appType+"WatchPoints":"watchDecisions";
     const labels=mailApp?{smtp:"SMTP decisions",mx:"MX selection / routing",imap:"IMAP mailbox access"}:NetworkExplorerWatch.labels;
-    const keys = mailApp ? ["smtp","mx","imap"] : appType ? [] : NetworkExplorerWatch.options(d);
+    const keys = connection ? ["frames"] : mailApp ? ["smtp","mx","imap"] : appType ? [] : NetworkExplorerWatch.options(d);
     const summary = !d[key] ? "Off" : (!appType||mailApp) && Array.isArray(d[decisionKey]) ? d[decisionKey].length + " selected" : "All";
     button.querySelector(".watch-summary").textContent = summary;
     button.setAttribute("aria-pressed", String(!!d[key]));
-    button.setAttribute("aria-label", watchTooltip(d, appType) + ". Choose decisions");
-    button.dataset.tooltip = watchTooltip(d, appType);
+    const tooltip = connection ? "Watch frames: " + summary + ". Pause on frames in either direction" : watchTooltip(d, appType);
+    button.setAttribute("aria-label", tooltip + ". Choose Watch settings");
+    button.dataset.tooltip = tooltip;
+    const currentTarget = () => connection ? net.links.find(l => l.id === d.id) : net.device(d.id);
     button.onclick = () => {
       if (watchMenu.matches(":popover-open")) { watchMenu.hidePopover(); return; }
       const drawMenu = () => {
-        const current = net.device(d.id);
+        const current = currentTarget();
         watchMenu.innerHTML = '<strong>Watch for...</strong><div class="watch-presets"><button type="button" data-mode="off" aria-pressed="' + !current[key] + '">Off</button><button type="button" data-mode="all" aria-pressed="' + (!!current[key] && ((appType&&!mailApp) || !Array.isArray(current[decisionKey]))) + '">All</button></div>' +
           keys.map(k => '<label class="watch-category-row"><input type="checkbox" role="switch" value="' + k + '" ' + (current[key] && (!Array.isArray(current[decisionKey]) || current[decisionKey].includes(k)) ? 'checked' : '') + '><span class="watch-option-track" aria-hidden="true"></span>' + watchCategoryMarkup(k, labels[k]) + '</label>').join('');
         watchMenu.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
-          const current = net.device(d.id);
+          const current = currentTarget();
           current[key] = b.dataset.mode === "all";
           if ((!appType||mailApp) && current[key]) delete current[decisionKey];
           render(); drawMenu(); watchMenu.querySelector('[data-mode="' + b.dataset.mode + '"]').focus();
         });
         watchMenu.querySelectorAll('input').forEach(input => input.onchange = () => {
-          const current = net.device(d.id);
+          const current = currentTarget();
           const chosen = [...watchMenu.querySelectorAll('input:checked')].map(el => el.value);
           current[key] = chosen.length > 0;
-          current[decisionKey] = chosen.length ? chosen : undefined;
+          if (!connection) current[decisionKey] = chosen.length ? chosen : undefined;
           if (chosen.length === keys.length) delete current[decisionKey];
           render(); drawMenu(); watchMenu.querySelector('input[value="' + input.value + '"]').focus();
         });
@@ -5349,7 +5360,10 @@
       net.devices
         .filter((d) => d.watch)
         .map((d) => '<div class="watch-item">◉ ' + esc(d.name) + "</div>")
-        .join("") || '<p class="hint">No devices watched yet.</p>';
+        .join("") + net.links.filter(l => l.watch).map(l =>
+          '<div class="watch-item">&#9673; ' + esc(net.device(l.a).name) + ' &harr; ' +
+          esc(net.device(l.b).name) + ' (frames)</div>').join('') ||
+          '<p class="hint">No devices or connections watched yet.</p>';
   }
   function setSimulationStatus({
     active = false,
@@ -5701,7 +5715,7 @@
     flashFilterTraffic(report);
     // Control-plane work must not occupy the foreground animation timeline.
     // Preserve event order and Activity/Watch evidence, yielding between events.
-    if (report.ospf && !NetworkExplorerWatch.matches(net.device(report.device), report)) {
+    if (report.ospf && !connectionWatched(report) && !NetworkExplorerWatch.matches(net.device(report.device), report)) {
       animateFlights([report], true);
       commit(true);
       render({ background: true, refreshInspector: !!report.ospfChanged });
@@ -5737,13 +5751,17 @@
     setSimulationStatus({ active: true });
     schedulePhase(() => {
       if (!staged) return;
-      if (
-        (NetworkExplorerWatch.matches(net.device(report.device), report) ||
-          watchDhcpReport(report))
-      )
-        examine();
-      else commit();
+      if (connectionWatched(report)) examine("connection");
+      else finishFrameArrival(report);
     }, duration);
+  }
+  function connectionWatched(report) {
+    return NetworkExplorerWatch.connectionMatches(net.links.find(l => l.id === report.link), report);
+  }
+  function finishFrameArrival(report) {
+    if (!staged || staged.report !== report) return;
+    if (NetworkExplorerWatch.matches(net.device(report.device), report) || watchDhcpReport(report)) examine();
+    else commit();
   }
   function frameAddressPill(value, key) {
     const mac = ['src','dst','sha','tha'].includes(key);
@@ -6127,6 +6145,8 @@
   function syncWatchAdvance() {
     const next = nextWatchPerspective(), button = $('continue');
     button.textContent = next ? 'Next' : 'Continue';
+    button.setAttribute('aria-keyshortcuts', 'F5');
+    button.title = next ? 'Next perspective (F5)' : 'Continue traffic (F5)';
     button.setAttribute('aria-label', next ? 'Next perspective: ' + next.textContent.trim() : 'Continue traffic');
   }
   function watchPerspectiveKeys(event) {
@@ -6140,7 +6160,9 @@
     tabs[next].click();
     event.target.ownerDocument.getElementById(id)?.focus();
   }
-  function examine() {
+  function examine(scope = "device") {
+    staged.watchScope = scope;
+    const connection = scope === 'connection' ? net.links.find(l => l.id === staged.report.link) : null;
     $('examine-category-watches')?.remove();
     const { report: r } = staged,
       d = net.device(r.device);
@@ -6148,20 +6170,22 @@
     const appWatch = !!r.mailScope || r.kind.endsWith("-application"),
       appType = r.mailScope || r.kind.split("-")[0];
     const watchApp = r.kind==='arp-spoof-send'||r.arpIntercept ? 'spoofer' : appWatch ? appType : null;
-    $("examine-watch").dataset.scope = watchApp || "device";
-    $("examine-watch").checked = watchApp ? d[appWatchKey(watchApp)] : d.watch;
+    $("examine-watch").dataset.scope = connection ? "connection" : watchApp || "device";
+    $("examine-watch").checked = connection ? connection.watch : watchApp ? d[appWatchKey(watchApp)] : d.watch;
     $("examine-watch-status").textContent = $("examine-watch").checked
       ? "On"
       : "Off";
     $("examine-title").innerHTML = '<span class="frame-device-pill watch-title-device" tabindex="0" data-frame-device="' + esc(d.id) + '"><span class="mention-glyph">' + noteTargetIcon(d.id) + '</span><span>' + esc(d.name) + '</span></span><span class="watch-title-separator"> - </span><span>' + esc(r.title) + '</span>';
-    if (r.nat)
+    if (connection) $('examine-title').innerHTML = watchDevicePill(net.device(r.from)) +
+      '<span class="watch-title-separator"> ? </span>' + watchDevicePill(d);
+    if (!connection && r.nat)
       document
         .querySelector('#devices [data-device="' + r.device + '"] .nat-badge')
         ?.animate(
           [{ opacity: 0.3 }, { opacity: 1 }, { opacity: 0.3 }, { opacity: 1 }],
           { duration: 900 },
         );
-    $("examine-device").textContent = r.mailScope ? appLabel(appType)+" - "+r.mailPoint.toUpperCase()+" decision" : appWatch
+    $("examine-device").textContent = connection ? "Connection Watch ? frame arriving on " + (d.ports.find(p => p.id === r.ingress)?.name || r.ingress) : r.mailScope ? appLabel(appType)+" - "+r.mailPoint.toUpperCase()+" decision" : appWatch
       ? appLabel(appType) +
         (r.action === "request"
           ? " - request submitted"
@@ -6169,7 +6193,7 @@
       : (r.ingress
           ? "Frame arriving on " + (d.ports.find((p) => p.id === r.ingress)?.name || r.ingress)
           : "Originating event");
-    $("examine-body").innerHTML = appWatch
+    $("examine-body").innerHTML = connection ? frameHeaderCard(r.frame, "Ethernet frame", null) : appWatch
       ? applicationEvidence(r)
       : NetworkExplorerPhysicalUI.watch(net,r) + frameComparison(r, d) +
         (r.nat
@@ -6210,9 +6234,9 @@
               .join(", ") +
             "</p>"
           : "");
-    if (!appWatch && !watchApp) buildWatchPerspectives(d, r);
+    if (!connection && !appWatch && !watchApp) buildWatchPerspectives(d, r);
     else if (['mailserver','mailclient'].includes(watchApp)) buildCategoryWatchControls(d, watchApp);
-    const attachedNotes = (net.notes || []).filter(note => note.target === d.id);
+    const attachedNotes = (net.notes || []).filter(note => note.target === (connection ? connection.id : d.id));
     if (attachedNotes.length) {
       const notes = document.createElement('div');
       notes.id = 'watch-device-notes';
@@ -6229,7 +6253,7 @@
       toggle.title = 'Ctrl+N: open, next note, then close. Ctrl+Shift+N: previous note when open.';
       toggle.setAttribute('aria-label', 'Show or hide notes attached to ' + d.name);
       toggle.innerHTML = noteSymbol() + '<span>Notes</span><span class="watch-notes-count">' + attachedNotes.length + '</span><svg class="watch-notes-chevron" viewBox="0 0 24 24" aria-hidden="true"><path d="m9 5 7 7-7 7"/></svg>';
-      $('examine-title').querySelector('.watch-title-device').after(toggle);
+      $('examine-title').querySelector('.frame-device-pill').after(toggle);
       const content = notes.querySelector('.watch-device-notes-content');
       const stack = document.createElement('div');
       stack.className = 'watch-note-stack';
@@ -7640,16 +7664,16 @@
     if (!staged || !simulationExamining) return;
     fastForward();
   }
-  function finishWatchShortcut(event) {
+  function watchAdvanceShortcut(event) {
     if (event.key !== 'F5' || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey ||
         !staged || !simulationExamining) return false;
     event.preventDefault();
     event.stopImmediatePropagation();
-    if (!event.repeat) finishWatchFlow();
+    if (!event.repeat) advanceWatch();
     return true;
   }
   $("finish-watch-flow").onclick = finishWatchFlow;
-  $("continue").onclick = () => {
+  function advanceWatch() {
     const next = nextWatchPerspective();
     if (next) {
       next.click();
@@ -7658,9 +7682,14 @@
       return;
     }
     $("examine").close();
-    commit();
-    previousFocus?.focus();
-  };
+    if (staged?.watchScope === 'connection') {
+      const report = staged.report;
+      staged.watchScope = 'device';
+      finishFrameArrival(report);
+    } else commit();
+    if (!simulationExamining) previousFocus?.focus();
+  }
+  $("continue").onclick = advanceWatch;
   $("examine-watch").onchange = () => {
     if (!staged) return;
     const d = net.device(staged.report.device);
@@ -7671,7 +7700,10 @@
     )
       d[appWatchKey($("examine-watch").dataset.scope)] =
         $("examine-watch").checked;
-    else d.watch = $("examine-watch").checked;
+    else if ($("examine-watch").dataset.scope === 'connection') {
+      const link = net.links.find(l => l.id === staged.report.link);
+      if (link) link.watch = $("examine-watch").checked;
+    } else d.watch = $("examine-watch").checked;
     syncCategoryWatchControls();
     $("examine-watch-status").textContent = $("examine-watch").checked
       ? "On"
@@ -8140,6 +8172,14 @@
         run: () => deleteTopologyItem(id),
       });
     } else if (link) {
+      actions.push({
+        label: 'Watch',
+        icon: '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>',
+        children: [
+          {label:'Off', checked:()=>!net.links.find(l=>l.id===id).watch, run:()=>{net.links.find(l=>l.id===id).watch=false;render();}},
+          {label:'All frames', category:'frames', checked:()=>!!net.links.find(l=>l.id===id).watch, run:()=>{const current=net.links.find(l=>l.id===id);current.watch=!current.watch;render();}},
+        ],
+      });
       actions.push({
         label: link.enabled ? "Disable connection" : "Enable connection",
         disabled: busy,
@@ -9664,7 +9704,7 @@
   pauseAnimation.setAttribute("aria-keyshortcuts", "Shift+F5");
   ospfStep.setAttribute("aria-keyshortcuts", "F10");
   document.addEventListener("keydown", (event) => {
-    if (finishWatchShortcut(event)) return;
+    if (watchAdvanceShortcut(event)) return;
     if (event.ctrlKey || event.altKey || event.metaKey ||
         !["F5", "F10"].includes(event.key) || (event.key === "F10" && event.shiftKey)) return;
     event.preventDefault();

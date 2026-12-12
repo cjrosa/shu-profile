@@ -11,7 +11,7 @@
     ['Ctrl+S', 'Save network', 'Download the current network.'],
     ['Ctrl+Z', 'Undo network edit', 'Outside text fields.'],
     ['Ctrl+Y / Ctrl+Shift+Z', 'Redo network edit', 'Outside text fields.'],
-    ['F5', 'Finish current exchange', 'While simulation work is available.'],
+    ['F5', 'Continue Watch / finish exchange', 'Advance the active Watch; otherwise finish available simulation work.'],
     ['Shift+F5', 'Pause or resume simulation', 'While simulation work is available.'],
     ['F10', 'Step one simulation event', 'While simulation work is available.'],
     ['Escape', 'Dismiss or cancel', 'Close search, cancel placement, or cancel a connection.'],

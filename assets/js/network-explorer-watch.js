@@ -71,7 +71,11 @@
       return 'forwarded';
     return 'response';
   }
-  const api = { labels, options, categories, matches, frameRelationship, protocolCategory, protocolReport };
+  function connectionMatches(link, report) {
+    return !!(link?.watch && link.enabled && report?.kind === 'receive' &&
+      report.link === link.id && report.frame);
+  }
+  const api = { labels, options, categories, matches, connectionMatches, frameRelationship, protocolCategory, protocolReport };
   if (typeof module !== "undefined" && module.exports) module.exports = api;
   else root.NetworkExplorerWatch = api;
 })(typeof globalThis !== "undefined" ? globalThis : this);
