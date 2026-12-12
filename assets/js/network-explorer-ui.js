@@ -62,6 +62,8 @@
       const current = net.links.find(l => l.id === link.id);
       if (current?.watch !== undefined) link.watch = current.watch;
       else delete link.watch;
+      if (current?.configuredWatches) link.configuredWatches = [...current.configuredWatches];
+      else delete link.configuredWatches;
     }
     for(const [id,state] of Object.entries(net.echo||{})){if(next.echo?.[id]){next.echo[id].selected=state.selected;next.echo[id].ui=state.ui;for(const t of state.threads){const other=next.echo[id].threads.find(x=>x.id===t.id);if(other)other.breakpoints=t.breakpoints;}}}
     net = terminalSessions.adopt(net, next);
@@ -660,6 +662,7 @@
     );
   }
   function discard(clearOperations = true) {
+    setWatchPicking(false);
     if (operationReplay) returnLiveOperation();
     operations.interrupt(networkIdentity());
     if (clearOperations) { operations.entries = []; refreshOperations(); }
@@ -4104,10 +4107,7 @@
         esc(d.name) +
         "</span>"
       : l
-        ? '<svg class="inspector-device-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' +
-          (l.medium === "wifi"
-            ? '<path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8.5 16a6 6 0 0 1 7 0"/><circle cx="12" cy="20" r="1"/></svg><span>Wireless association</span>'
-            : '<path d="M3 4h7v6H3zM5 2v2m3-2v2m-1.5 6v3a3 3 0 0 0 3 3h5M15 13h6v7h-6zm2 7v2m2-2v2"/></svg><span>Ethernet connection</span>')
+        ? connectionIcon(l) + (l.medium === "wifi" ? '<span>Wireless association</span>' : '<span>Ethernet connection</span>')
         : "Inspector";
     bindWatch(d || l, undefined, !!l);
     if (d) {
@@ -4268,7 +4268,7 @@
       const a = net.device(l.a),
         b = net.device(l.b);
       $("inspector").innerHTML =
-        '<div class="application-inspector-content"><strong>' + (l.medium === "wifi" ? "Wireless association" : "Ethernet connection") + "</strong><p>" +
+        '<div class="application-inspector-content"><p class="connection-endpoints">' +
         esc(a.name) +
         " / " +
         esc(a.ports.find((p) => p.id === l.ap).name + (a.ports.find(p=>p.id===l.ap).mode==='trunk'?' (Trunk)':'')) +
@@ -4286,6 +4286,12 @@
     } else
       $("inspector").innerHTML =
         '<div class="inspector-empty"><svg viewBox="0 0 48 48" aria-hidden="true"><rect x="7" y="7" width="27" height="27" rx="5" stroke-dasharray="3 4"/><path class="inspector-empty-pointer" d="m22 20 18 11-9 2-4 9z"/><path d="m31 33 6 8"/></svg><p>Select a device or cable to inspect and configure it.</p></div>';
+  }
+  function connectionIcon(link) {
+    const glyph = link.medium === "wifi"
+      ? '<path d="M2 8a16 16 0 0 1 20 0M5 12a11 11 0 0 1 14 0M8.5 16a6 6 0 0 1 7 0"/><circle cx="12" cy="20" r="1"/>'
+      : '<rect x="1.75" y="3" width="20.5" height="18" rx="2.5"/><path d="M5 7h14v7h-3v2h-2v2h-4v-2H8v-2H5Z" fill="currentColor" fill-opacity=".08"/><path d="M8 7v3m2.7-3v3m2.6-3v3M16 7v3"/>';
+    return '<svg class="inspector-device-icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">' + glyph + '</svg>';
   }
   const externalPanels = new Map();
   function openExternal(key, title, content, onDock) {
@@ -5311,41 +5317,47 @@
     const [title, detail, path] = categories[key] || [fallback, '', 'M5 5h14v14H5z'];
     return '<span class="watch-category-icon" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="' + path + '"/></svg></span><span class="watch-category-copy"><span class="watch-category-title">' + esc(title) + '</span><span class="watch-category-detail">' + esc(detail) + '</span></span>';
   }
-  function bindWatch(d, appType, connection = false) {
+  function bindWatch(d, appType, connection = false, inline = null) {
     const button = $("watch"), key = appType ? appWatchKey(appType) : "watch";
-    button.hidden = !d;
+    if (!inline) button.hidden = !d;
     if (!d) return;
     const mailApp=["mailserver","mailclient"].includes(appType), decisionKey=mailApp?appType+"WatchPoints":"watchDecisions";
     const labels=mailApp?{smtp:"SMTP decisions",mx:"MX selection / routing",imap:"IMAP mailbox access"}:NetworkExplorerWatch.labels;
     const keys = connection ? ["frames"] : mailApp ? ["smtp","mx","imap"] : appType ? [] : NetworkExplorerWatch.options(d);
     const summary = !d[key] ? "Off" : (!appType||mailApp) && Array.isArray(d[decisionKey]) ? d[decisionKey].length + " selected" : "All";
-    button.querySelector(".watch-summary").textContent = summary;
-    button.setAttribute("aria-pressed", String(!!d[key]));
-    const tooltip = connection ? "Watch frames: " + summary + ". Pause on frames in either direction" : watchTooltip(d, appType);
-    button.setAttribute("aria-label", tooltip + ". Choose Watch settings");
-    button.dataset.tooltip = tooltip;
+    if (!inline) {
+      button.querySelector(".watch-summary").textContent = summary;
+      button.setAttribute("aria-pressed", String(!!d[key]));
+      const tooltip = connection ? "Watch frames: " + summary + ". Pause on frames in either direction" : watchTooltip(d, appType);
+      button.setAttribute("aria-label", tooltip + ". Choose Watch settings");
+      button.dataset.tooltip = tooltip;
+    }
     const currentTarget = () => connection ? net.links.find(l => l.id === d.id) : net.device(d.id);
-    button.onclick = () => {
-      if (watchMenu.matches(":popover-open")) { watchMenu.hidePopover(); return; }
+    const menu = inline || watchMenu;
       const drawMenu = () => {
         const current = currentTarget();
-        watchMenu.innerHTML = '<strong>Watch for...</strong><div class="watch-presets"><button type="button" data-mode="off" aria-pressed="' + !current[key] + '">Off</button><button type="button" data-mode="all" aria-pressed="' + (!!current[key] && ((appType&&!mailApp) || !Array.isArray(current[decisionKey]))) + '">All</button></div>' +
-          keys.map(k => '<label class="watch-category-row"><input type="checkbox" role="switch" value="' + k + '" ' + (current[key] && (!Array.isArray(current[decisionKey]) || current[decisionKey].includes(k)) ? 'checked' : '') + '><span class="watch-option-track" aria-hidden="true"></span>' + watchCategoryMarkup(k, labels[k]) + '</label>').join('');
-        watchMenu.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
+        if (!current) return;
+        const editingDisabled = !!inline && !current[key];
+        menu.innerHTML = '<strong>Watch for...</strong><div class="watch-presets"><button type="button" data-mode="off" aria-pressed="' + !current[key] + '">Off</button><button type="button" data-mode="all" aria-pressed="' + (!!current[key] && ((appType&&!mailApp) || !Array.isArray(current[decisionKey]))) + '">All</button></div>' +
+          keys.map(k => '<label class="watch-category-row"><input type="checkbox" role="switch" value="' + k + '" ' + ((current[key] || editingDisabled) && (!Array.isArray(current[decisionKey]) || current[decisionKey].includes(k)) ? 'checked' : '') + '><span class="watch-option-track" aria-hidden="true"></span>' + watchCategoryMarkup(k, labels[k]) + '</label>').join('');
+        menu.querySelectorAll('[data-mode]').forEach(b => b.onclick = () => {
           const current = currentTarget();
           current[key] = b.dataset.mode === "all";
-          if ((!appType||mailApp) && current[key]) delete current[decisionKey];
-          render(); drawMenu(); watchMenu.querySelector('[data-mode="' + b.dataset.mode + '"]').focus();
+          if ((!appType||mailApp) && b.dataset.mode === "all") delete current[decisionKey];
+          render(); if (!menu.isConnected && inline) return; drawMenu(); menu.querySelector('[data-mode="' + b.dataset.mode + '"]').focus();
         });
-        watchMenu.querySelectorAll('input').forEach(input => input.onchange = () => {
+        menu.querySelectorAll('input').forEach(input => input.onchange = () => {
           const current = currentTarget();
-          const chosen = [...watchMenu.querySelectorAll('input:checked')].map(el => el.value);
-          current[key] = chosen.length > 0;
+          const chosen = [...menu.querySelectorAll('input:checked')].map(el => el.value);
+          if (!editingDisabled) current[key] = chosen.length > 0;
           if (!connection) current[decisionKey] = chosen.length ? chosen : undefined;
           if (chosen.length === keys.length) delete current[decisionKey];
-          render(); drawMenu(); watchMenu.querySelector('input[value="' + input.value + '"]').focus();
+          render(); if (!menu.isConnected && inline) return; drawMenu(); menu.querySelector('input[value="' + input.value + '"]').focus();
         });
       };
+    if (inline) { drawMenu(); return; }
+    button.onclick = () => {
+      if (watchMenu.matches(":popover-open")) { watchMenu.hidePopover(); return; }
       drawMenu(); watchMenu.showPopover();
       const rect = button.getBoundingClientRect();
       watchMenu.style.left = Math.max(8, Math.min(rect.right - watchMenu.offsetWidth, innerWidth - watchMenu.offsetWidth - 8)) + "px";
@@ -5354,17 +5366,149 @@
     };
   }
 
-  function watchList() {
-    if (!$("watch-list")) return;
-    $("watch-list").innerHTML =
-      net.devices
-        .filter((d) => d.watch)
-        .map((d) => '<div class="watch-item">◉ ' + esc(d.name) + "</div>")
-        .join("") + net.links.filter(l => l.watch).map(l =>
-          '<div class="watch-item">&#9673; ' + esc(net.device(l.a).name) + ' &harr; ' +
-          esc(net.device(l.b).name) + ' (frames)</div>').join('') ||
-          '<p class="hint">No devices or connections watched yet.</p>';
+  function watchTargets() {
+    const targets = new Map();
+    for (const owner of net.devices) {
+      targets.set(owner.id, {id:owner.id, owner, name:owner.name, key:'watch', points:'watchDecisions'});
+    }
+    for (const app of applications()) {
+      const owner = net.device(app.host);
+      if (!owner) continue;
+      // Built-in inspection and firewall tools use their device's Watch control.
+      if (['arpInspection','firewall','ids'].includes(app.type)) {
+        targets.set(app.id, targets.get(owner.id));
+        continue;
+      }
+      const mail = ['mailserver','mailclient'].includes(app.type);
+      targets.set(app.id, {id:app.id, owner, name:appLabel(app.type) + ' · ' + owner.name,
+        appType:app.type, key:appWatchKey(app.type), points:mail ? app.type + 'WatchPoints' : null});
+    }
+    for (const owner of net.links) {
+      targets.set(owner.id, {id:owner.id, owner, key:'watch', connection:true,
+        name:net.device(owner.a).name + ' ↔ ' + net.device(owner.b).name});
+    }
+    return targets;
   }
+  function watchList() {
+    const panel = $('watch-inventory');
+    const rows = [];
+    for (const target of new Set(watchTargets().values())) {
+      const {owner, key, points} = target;
+      const known = owner.configuredWatches?.includes(key);
+      if (!known && !owner[key] && !owner[points]?.length) continue;
+      if (!known) (owner.configuredWatches ||= []).push(key);
+      if ($('watch-view').hidden) continue;
+      const choices = points && owner[points];
+      const detail = choices?.length ? choices.map(k => NetworkExplorerWatch.labels[k] || k.toUpperCase()).join(', ')
+        : target.connection ? 'All frames' : 'All decisions';
+      const glyph = target.connection ? connectionIcon(owner) : noteTargetIcon(target.id);
+      const enabled = !!owner[key], expanded = panel.dataset.expanded === target.id;
+      const settingsId = 'watch-settings-' + esc(target.id);
+      const eye = '<path d="M2 12s3.5-7 10-7 10 7 10 7-3.5 7-10 7S2 12 2 12Z"/><circle cx="12" cy="12" r="3"/>' + (enabled ? '' : '<path d="m3 3 18 18"/>');
+      const control = (action, label, drawing, attributes = '') =>
+        '<button type="button" class="watch-row-icon" data-watch-action="'+action+'" '+attributes+' title="'+esc(label)+'" aria-label="'+esc(label+' for '+target.name)+'"><svg viewBox="0 0 24 24" aria-hidden="true">'+drawing+'</svg></button>';
+      rows.push('<article class="watch-entry" data-watch-target="'+esc(target.id)+'"><span class="watch-entry-icon" aria-hidden="true">'+glyph+'</span><div class="watch-entry-copy"><strong>'+esc(target.name)+'</strong><small>'+esc(detail)+'</small></div><div class="watch-row-actions">'+
+        control('toggle', 'Watch', eye, 'role="switch" aria-checked="'+enabled+'"') +
+        control('edit', 'Edit watch', '<path d="m4 16-1 5 5-1L20 8l-4-4zM14 6l4 4"/>', 'aria-controls="'+settingsId+'" aria-expanded="'+expanded+'"') +
+        control('delete', 'Delete watch', '<path d="M4 7h16M9 7V4h6v3M6 7l1 14h10l1-14M10 11v6m4-6v6"/>') +
+        '</div><div id="'+settingsId+'" class="watch-menu watch-inline-settings"'+(expanded?'':' hidden')+'></div></article>');
+    }
+    const html = rows.join('') || '<p class="hint">No configured watches. Use Add watch to pick a canvas target.</p>';
+    if (panel.dataset.list !== html) {
+      panel.innerHTML = html;
+      panel.dataset.list = html;
+      const inline = panel.querySelector('.watch-inline-settings:not([hidden])');
+      if (inline) {
+        const target = watchTargets().get(panel.dataset.expanded);
+        bindWatch(target.owner, target.appType, target.connection, inline);
+      }
+    }
+  }
+  function setWatchPicking(active) {
+    $('watch-pick').setAttribute('aria-pressed', String(active));
+    $('watch-pick-hint').hidden = !active;
+    $('canvas').classList.toggle('picking-watch', active);
+  }
+  function showRightTab(watches) {
+    for (const [name, active] of [['inspector', !watches], ['watch', watches]]) {
+      const tab = $(name+'-tab');
+      tab.setAttribute('aria-selected', String(active));
+      tab.tabIndex = active ? 0 : -1;
+      $(name+'-view').hidden = !active;
+    }
+    if (!watches) setWatchPicking(false);
+    watchMenu.hidePopover();
+    watchList();
+  }
+  for (const name of ['inspector','watch']) {
+    const tab = $(name+'-tab');
+    tab.onclick = () => showRightTab(name === 'watch');
+    tab.onkeydown = e => {
+      if (!['ArrowLeft','ArrowRight','Home','End'].includes(e.key)) return;
+      e.preventDefault();
+      const watches = e.key === 'End' || (e.key !== 'Home' && name === 'inspector');
+      showRightTab(watches);
+      $(watches ? 'watch-tab' : 'inspector-tab').focus();
+    };
+  }
+  for (const type of ['pointerover', 'focusin']) {
+    $('watch-inventory').addEventListener(type, event => {
+      const row = event.target.closest('[data-watch-target]');
+      if (!row || row.contains(event.relatedTarget)) return;
+      $('canvas').dispatchEvent(new CustomEvent('network-highlight', {detail:{id:row.dataset.watchTarget}}));
+    });
+  }
+  $('watch-inventory').addEventListener('click', event => {
+    const button = event.target.closest('[data-watch-action]');
+    if (!button) return;
+    const row = button.closest('[data-watch-target]');
+    const target = watchTargets().get(row.dataset.watchTarget);
+    if (!target) return;
+    const {owner, key, points} = target;
+    switch (button.dataset.watchAction) {
+      case 'edit': {
+        const panel = $('watch-inventory');
+        panel.dataset.expanded = panel.dataset.expanded === target.id ? '' : target.id;
+        watchList();
+        panel.querySelector('[data-watch-target="'+CSS.escape(target.id)+'"] [data-watch-action="edit"]').focus();
+        return;
+      }
+      case 'toggle': owner[key] = !owner[key]; break;
+      case 'delete':
+        if ($('watch-inventory').dataset.expanded === target.id) delete $('watch-inventory').dataset.expanded;
+        owner[key] = false;
+        if (points) delete owner[points];
+        owner.configuredWatches = owner.configuredWatches.filter(k => k !== key);
+        if (!owner.configuredWatches.length) delete owner.configuredWatches;
+        break;
+    }
+    render();
+  });
+  $('watch-pick').onclick = () => {
+    if (operationReplay) return;
+    setWatchPicking($('watch-pick').getAttribute('aria-pressed') !== 'true');
+  };
+  for (const type of ['pointerdown','pointerup','click','dblclick']) {
+    document.addEventListener(type, event => {
+      if (!$('canvas').classList.contains('picking-watch') || !event.target.closest('#canvas') || event.button !== 0) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      if (type !== 'click') return;
+      const hit = event.target.closest('[data-application],[data-device],[data-link]');
+      const target = hit && watchTargets().get(hit.dataset.application || hit.dataset.device || hit.dataset.link);
+      if (!target) {
+        if (hit?.dataset.application) say('Attach this application to a host before adding a watch.');
+        return;
+      }
+      target.owner[target.key] = true;
+      if (!event.ctrlKey) setWatchPicking(false);
+      render();
+    }, true);
+  }
+  document.addEventListener('keydown', event => {
+    if (event.key !== 'Escape' || !$('canvas').classList.contains('picking-watch')) return;
+    event.preventDefault(); event.stopImmediatePropagation();
+    setWatchPicking(false); $('watch-pick').focus();
+  }, true);
   function setSimulationStatus({
     active = false,
     paused = false,
@@ -6122,6 +6266,7 @@
   }
   function syncCategoryWatchControls() {
     if (!staged) return;
+    watchList();
     const d = net.device(staged.report.device);
     const scope = $('examine-category-watches')?.dataset.scope || 'device',
       mail = ['mailserver','mailclient'].includes(scope),
@@ -6314,6 +6459,8 @@
           y: d.y,
           watch: d.watch,
           watchDecisions: d.watchDecisions,
+          configuredWatches: d.configuredWatches,
+          generatorWatch: d.generatorWatch, nmapWatch: d.nmapWatch, spooferWatch: d.spooferWatch,
           dhcpWatch: d.dhcpWatch,
           dnsWatch: d.dnsWatch,
           mailserverWatch:d.mailserverWatch,mailclientWatch:d.mailclientWatch,mailserverWatchPoints:d.mailserverWatchPoints,mailclientWatchPoints:d.mailclientWatchPoints,

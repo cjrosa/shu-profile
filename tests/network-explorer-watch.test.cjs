@@ -298,3 +298,23 @@ test('UDP Watch includes DHCP discovery and renewal originating at the client', 
   client.watchDecisions=['tcp'];assert.equal(Watch.matches(client,start),false);
   client.watch=false;assert.equal(Watch.matches(client,start),false);
 });
+
+test('disabled configured watches retain their scope after saving, without adding never-watched targets', () => {
+  const { n } = routed();
+  const router = n.devices.find(d => d.type === 'router');
+  router.configuredWatches = ['watch'];
+  router.watchDecisions = ['routing'];
+  router.watch = false;
+  n.links[0].configuredWatches = ['watch'];
+  n.links[0].watch = false;
+  const saved = n.save(), restored = new Network();
+  restored.load(saved);
+  const device = restored.device(router.id);
+  assert.equal(device.watch, false);
+  assert.deepEqual(device.watchDecisions, ['routing']);
+  assert.deepEqual(device.configuredWatches, ['watch']);
+  assert.deepEqual(restored.links[0].configuredWatches, ['watch']);
+  assert.equal(restored.links[1].configuredWatches, undefined);
+  saved.links[0].configuredWatches = ['dnsWatch'];
+  assert.throws(() => restored.load(saved), /Invalid configured watches/);
+});

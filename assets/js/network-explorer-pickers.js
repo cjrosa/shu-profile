@@ -53,7 +53,7 @@ window.NetworkExplorerPickers = {
         attentionRing.append(circle); $("canvas").append(attentionRing);
         return;
       }
-      const attribute = ["data-device", "data-note", "data-application"].find(attribute =>
+      const attribute = ["data-device", "data-note", "data-application", "data-link"].find(attribute =>
         [...$("canvas").querySelectorAll('[' + attribute + ']')].some(node => node.getAttribute(attribute) === id));
       if (!attribute) return;
       const row = { dataset: { pickerAttribute: attribute, pickerId: id } };
@@ -70,10 +70,15 @@ window.NetworkExplorerPickers = {
       const attribute = row.dataset.pickerAttribute;
       $("canvas").querySelectorAll('[' + attribute + ']').forEach(node => {
         if (node.getAttribute(attribute) !== row.dataset.pickerId) return;
+        // A cable also has a separate label group. Pulse only its midpoint marker.
+        const anchor = attribute === "data-link"
+          ? node.querySelector(".connection-watch-eye, .cable-select-handle")
+          : node;
+        if (!anchor) return;
         node.classList.add("inventory-highlight");
         const ns = "http://www.w3.org/2000/svg";
-        const bounds = node.getBBox();
-        const matrix = $("canvas").getCTM().inverse().multiply(node.getCTM());
+        const bounds = anchor.getBBox();
+        const matrix = $("canvas").getCTM().inverse().multiply(anchor.getCTM());
         attentionRing = document.createElementNS(ns, "g");
         attentionRing.setAttribute("class", "inventory-attention-ring");
         attentionRing.style.setProperty('--attention-color', node.classList.contains('selected') ? '#c99832' : '#508bd1');

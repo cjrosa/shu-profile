@@ -4507,6 +4507,14 @@ input:checked + .monitor-check svg { visibility: visible; }
 #inspector .hint {
   margin: 5px 0;
 }
+#inspector .connection-endpoints {
+  margin: 4px 0 6px;
+  font: inherit;
+  font-size: 12px;
+  line-height: 1.4;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
 #inspector .danger {
   margin-top: 8px;
 }
@@ -11230,3 +11238,39 @@ body[data-platform="paloalto"] #inspector .vlan-row { grid-template-columns:minm
 #examine-body .watch-note-card .note-tooltip-body { flex:1 0 auto; }
 #examine-body .watch-note-card .note-tags-footer { flex:0 0 auto; min-height:0; height:auto; align-items:center; align-content:flex-start; }
 #examine-body .watch-note-card .note-tags-footer .note-tag { align-self:center; }
+
+/* The two right-pane views share the existing resizable inspector column. */
+#right-panel:has(.right-pane-tabs) {gap:0;}
+#right-panel .right-pane-tabs {display:flex; align-items:flex-end; gap:3px; padding:0; border-bottom:1px solid var(--line); flex:none;}
+.right-pane-tabs .dock-tab-shell {padding:0;}
+.right-pane-tabs button {display:inline-flex; align-items:center; gap:4px; min-height:26px; margin:0; padding:2px 7px; background:transparent; border:0; border-radius:6px 6px 0 0; color:var(--ink); font-size:12px;}
+.right-pane-tabs button[aria-selected="true"] {color:var(--teal);}
+.right-pane-tabs button svg {width:14px; height:14px; fill:none; stroke:currentColor; stroke-width:1.7; stroke-linecap:round; stroke-linejoin:round;}
+#right-panel > :is(#inspector-view,#watch-view) {box-sizing:border-box; margin:0; padding:0; border:1px solid var(--line); border-top:0; border-radius:0; box-shadow:none; background:transparent;}
+#right-panel > #inspector-view > .inspector-heading,
+#right-panel > #watch-view > .watch-pane-heading {margin:0; padding:4px 6px; min-height:28px; box-sizing:border-box; border:0; border-bottom:1px solid var(--line); border-radius:0; background:var(--pale);}
+#inspector-view > #inspector, #watch-view > #watch-inventory {padding:5px 6px;}
+#right-panel > section[hidden], #watch-view [hidden] {display:none!important;}
+body:not(.external-panel-page) #right-panel > :is(#inspector-view,#watch-view) {min-height:0;}
+#watch-view {overflow:auto;}
+.watch-pane-heading,.watch-row-actions {display:flex; align-items:center; justify-content:space-between; gap:4px;}
+.watch-pane-heading {padding:4px 0 7px; font-size:12px;}
+#watch-view button {padding:3px 6px; min-height:24px; font-size:11px;}
+#watch-pick {display:inline-flex; align-items:center; gap:4px;}
+#watch-pick svg {width:14px;height:14px;fill:none;stroke:currentColor;stroke-width:1.8;}
+#watch-pick-hint {display:flex;flex-wrap:wrap;gap:2px 9px;margin:0;padding:4px 6px 0;font-size:11px;line-height:1.4;color:var(--muted);}
+#watch-pick-hint span {white-space:nowrap;}
+#watch-pick-hint kbd {font:inherit;font-weight:600;color:var(--ink);}
+#watch-pick[aria-pressed="true"],.watch-entry [aria-checked="true"] {background:#e5f2ef;color:#24675f;}
+#canvas.picking-watch,#canvas.picking-watch * {cursor:crosshair!important;}
+.watch-entry {display:grid; grid-template-columns:20px minmax(0,1fr) auto; align-items:center; gap:4px; padding:6px 2px; border-top:1px solid var(--line);}
+.watch-entry-copy {min-width:0; overflow-wrap:anywhere;}
+.watch-entry-copy strong,.watch-entry-copy small {display:block; font-size:12px;}
+.watch-entry-copy small {color:var(--muted);font-size:11px;}
+.watch-entry-icon svg {width:18px;height:18px;}
+.watch-row-actions {gap:1px;justify-content:flex-end;}
+#watch-view .watch-row-icon {display:grid;place-items:center;width:24px;height:24px;padding:2px;margin:0;border:0;background:transparent;color:var(--muted);}
+.watch-row-icon svg {width:15px;height:15px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round;}
+#watch-view .watch-row-icon:is([aria-checked="true"],[aria-expanded="true"],:hover) {color:var(--teal);background:#e5f2ef;}
+#watch-view .watch-row-icon[data-watch-action="delete"]:hover {color:#954647;background:#f8eded;}
+.watch-inline-settings {grid-column:1/-1;position:static;width:100%;min-width:0;max-width:none;max-height:none;overflow:visible;margin:0;padding:4px;border:0;border-radius:4px;box-shadow:none;background:var(--pale);}
